@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 const site = new URL(baseUrl, url);
 const pages = [
   {route: 'docs/reference/overview'},
-  {route: 'docs/reference/zksys', before: '## Trace a public testnet transaction'},
+  {route: 'docs/reference/zksys', before: '## Inspect issuance and gas credit'},
   {route: 'docs/reference/nevm'},
   {route: 'docs/dev-resources/documentation/javascript-sdk-ref/syscoinjs'},
   {route: 'docs/intro/nutshell', before: '## Why build on Bitcoin mining?'},
@@ -51,11 +51,10 @@ function renderPage({route, before}) {
 
 const output = [
   '# Syscoin developer and agent reference',
-  '> Public RPC endpoints, UTXO transaction tools, and release status for Syscoin Core, NEVM and zkSYS.',
+  '> Public RPC endpoints, UTXO transaction tools, and network status for Syscoin Core, NEVM and zkSYS.',
   [
     `Check [deployment status](${new URL('docs/intro/status', site)}) before interpreting a receipt.`,
     `[Direct zkSYS settlement](${new URL('docs/architecture/zksys#follow-an-application-transaction', site)}) verifies the application batch on NEVM.`,
-    'The older Genesis trace used Gateway and a mock proof.',
     `Check [native spend authorization](${new URL('docs/architecture/post-quantum#native-spending', site)}), the batch verifier and [ChainLock coverage](${new URL('docs/architecture/post-quantum#what-a-full-node-verifies', site)}) separately.`,
   ].join(' '),
   ...pages.map(renderPage),

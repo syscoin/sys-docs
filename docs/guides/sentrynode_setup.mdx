@@ -1,10 +1,10 @@
 ---
 title: Set up a Sentry Node
-description: Configure, register, and verify a Syscoin Core v5.1.3 Sentry Node on mainnet.
+description: Configure, register, and verify a Syscoin Core Sentry Node on mainnet.
 sidebar_position: 5
 ---
 
-This guide covers a self-hosted mainnet Sentry Node on Core v5.1.3. Use the release for your platform, verify it against the published checksums, and keep backups of the wallet and node configuration. The released Sentry Node uses a BLS operator key. Follow the separate testnet guide to rehearse registration with test funds. [Core v5.1.3 release](https://github.com/syscoin/syscoin/releases/tag/v5.1.3) · [Testnet guide](../dev-resources/sys/testnet_sentrynode.mdx)
+This guide covers a self-hosted mainnet Sentry Node using a BLS operator key. Download Syscoin Core for your platform, verify the published checksums, and back up the wallet and node configuration. Follow the separate testnet guide to rehearse registration with test funds. [Download Syscoin Core](https://github.com/syscoin/syscoin/releases/latest) · [Testnet guide](../dev-resources/sys/testnet_sentrynode.mdx)
 
 ## Prepare the host and wallet
 
@@ -17,17 +17,17 @@ syscoin-cli getnevmblockchaininfo
 syscoin-cli protx_capabilities
 ```
 
-Confirm the correct network and allow initial block download to finish. Check the reported `era` and `requiredCollateralSatoshis`. The released mainnet collateral is **100,000 SYS**, held in a single unspent output. Reserve an additional spendable balance for the registration fee. Choose a fresh native SegWit single-key address (P2WPKH) for the owner, and another for voting if you want a separate voting key. For new collateral, use a dedicated P2WPKH address in the wallet or signer that will authorize the registration. Keep the payout address separate from the owner and voting addresses. [Released signing rules](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/rpc/rpcevo.cpp#L25-L75) · [Wallet registration implementation](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/wallet/rpcevo.cpp#L500-L654)
+Confirm the correct network and allow initial block download to finish. Check `era` and `requiredCollateralSatoshis` in the output of `protx_capabilities`. Use the BLS steps below only if the node reports `legacy-v3`. For other signing rules, check [network status](../intro/status.mdx) before registering. The mainnet collateral is **100,000 SYS**, held in a single unspent output. Reserve an additional spendable balance for the registration fee. Choose a fresh native SegWit single-key address (P2WPKH) for the owner, and another for voting if you want a separate voting key. For new collateral, use a dedicated P2WPKH address in the wallet or signer that will authorize the registration. Keep the payout address separate from the owner and voting addresses. [Released signing rules](https://github.com/syscoin/syscoin/blob/master/src/rpc/rpcevo.cpp) · [Wallet registration implementation](https://github.com/syscoin/syscoin/blob/master/src/wallet/rpcevo.cpp)
 
 ## Configure the operator
 
-Generate the key pair through a trusted local Core session. Treat the output as secret. For the current released signing era, use the default basic BLS scheme.
+Generate the key pair through a trusted local Core session. Treat the output as secret. Use the default basic BLS scheme.
 
 ```bash
 syscoin-cli bls_generate
 ```
 
-Keep the returned `public` value for registration. Place the returned `secret` in the `masternodeblsprivkey` setting in the node's protected `syscoin.conf`. Restrict the configuration to the service account and restart Core. Preserve access to the key for recovery. Configure the node to accept peers at the same public endpoint you will register. A hosted operator can provide its public endpoint and operator public key so the wallet owner can authorize registration. [BLS key generation](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/rpc/rpcevo.cpp#L189-L214) · [Core startup configuration](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/init.cpp#L875-L917)
+Keep the returned `public` value for registration. Place the returned `secret` in the `masternodeblsprivkey` setting in the node's protected `syscoin.conf`. Restrict the configuration to the service account and restart Core. Preserve access to the key for recovery. Configure the node to accept peers at the same public endpoint you will register. A hosted operator can provide its public endpoint and operator public key so the wallet owner can authorize registration. [BLS key generation](https://github.com/syscoin/syscoin/blob/master/src/rpc/rpcevo.cpp) · [Core startup configuration](https://github.com/syscoin/syscoin/blob/master/src/init.cpp)
 
 ## Register the collateral
 
@@ -71,7 +71,7 @@ flowchart TD
      "$PREPARED_TX" "$COLLATERAL_SIGNATURE"
    ```
 
-Select the correct loaded wallet for each operation and unlock it privately when needed. Keep the registered collateral output unspent while the Sentry Node is in service. Spending it removes the registration from the deterministic list. [Collateral checks](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/evo/deterministicmns.cpp) · [Registration and message-signing RPCs](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/wallet/rpcevo.cpp#L500-L711)
+Select the correct loaded wallet for each operation and unlock it privately when needed. Keep the registered collateral output unspent while the Sentry Node is in service. Spending it removes the registration from the deterministic list. [Collateral checks](https://github.com/syscoin/syscoin/blob/master/src/evo/deterministicmns.cpp) · [Registration and message-signing RPCs](https://github.com/syscoin/syscoin/blob/master/src/wallet/rpcevo.cpp)
 
 ## Verify operation
 
@@ -83,4 +83,4 @@ syscoin-cli masternode_status
 syscoin-cli getchainlocks
 ```
 
-Check the registered service endpoint, operator public key, and payout destination. On the host, resolve any service status error before relying on it for quorum participation. For existing nodes, inspect the record before using a service update or making a new registration. `protx_update_service` changes the service endpoint for an existing registration. Consult `help protx_update_service` and use a trusted operator session for the signing step. [Core RPC reference](../reference/core.mdx) · [Service-update RPC](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/wallet/rpcevo.cpp#L698-L737)
+Check the registered service endpoint, operator public key, and payout destination. On the host, resolve any service status error before relying on it for quorum participation. For existing nodes, inspect the record before using a service update or making a new registration. `protx_update_service` changes the service endpoint for an existing registration. Consult `help protx_update_service` and use a trusted operator session for the signing step. [Core RPC reference](../reference/core.mdx) · [Service-update RPC](https://github.com/syscoin/syscoin/blob/master/src/wallet/rpcevo.cpp)

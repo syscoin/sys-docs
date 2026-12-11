@@ -8,6 +8,6 @@ description: Choose between a UTXO payment, a contract on NEVM, and execution on
 | --- | --- | --- |
 | Payments in SYS or Syscoin Platform Tokens | **Core** validates unspent transaction outputs (UTXOs) and their spending conditions. | [Core RPC](../reference/core.mdx) or [SyscoinJS](../dev-resources/documentation/javascript-sdk-ref/syscoinjs.mdx). For an eligible unconfirmed token transfer, see [Z-DAG](../dev-resources/sys/z-dag.mdx). |
 | A Solidity application on Syscoin | **NEVM** executes contracts on mainnet and Tanenbaum. | [NEVM endpoints](../reference/nevm.mdx#endpoints-and-wallet-settings) and [EVM tooling](../dev-resources/nevm/tooling.mdx). |
-| Execution on a zkSYS Edgechain | The application publishes batch data to Core. The direct design settles on NEVM. The recorded **Genesis** testnet transaction used Gateway as an intermediate step. | [Batch lifecycle](../architecture/zksys.mdx#follow-an-application-transaction) and [Genesis quickstart](../reference/zksys.mdx#start-on-zksys-genesis). |
+| Execution on a zkSYS Edgechain | The application publishes batch data to Core. In the direct settlement design, a contract on NEVM verifies the batch proof and records the result on Syscoin L1. | [Batch lifecycle](../architecture/zksys.mdx#follow-an-application-transaction) and [Genesis quickstart](../reference/zksys.mdx#start-on-zksys-genesis). |
 
 NEVM and zkSYS Genesis use separate chain IDs and balances. Check the [network settings](./status.mdx) before connecting a wallet or choosing an RPC endpoint.

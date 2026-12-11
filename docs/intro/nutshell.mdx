@@ -16,7 +16,7 @@ People can share a budget, trade or delegate work to software without putting on
 
 - **Post-quantum ChainLocks.** SLH-DSA authenticates Sentry operators, and WOTS+ keys sign scheduled ChainLock votes. [Certificate verification](../architecture/post-quantum.mdx#what-a-full-node-verifies)
 - **zkSYS.** An Edgechain executes application transactions and publishes batch data to Core. In the direct settlement design, a contract on NEVM verifies the proof for that batch. [zkSYS architecture](../architecture/zksys.mdx) · [Genesis quickstart](../reference/zksys.mdx#start-on-zksys-genesis)
-- **Spending keys.** A [native Core payment](../architecture/post-quantum.mdx#native-spending) can require a hash-based signature under the upgrade rules. The zkSYS Frame account design replaces the exposed key after authorization. [Account policies and the earlier Pali experiment](../architecture/zksys.mdx#wallets-and-post-quantum-account-authorization)
+- **Spending keys.** A [native Core payment](../architecture/post-quantum.mdx#native-spending) can require a hash-based signature under the upgrade rules. The zkSYS Frame account design replaces the exposed key after authorization. [Account validation and key rotation](../architecture/zksys.mdx#wallets-and-post-quantum-account-authorization)
 - **Bitcoin bridge.** The proposed bridge uses Syscoin block references recorded in Bitcoin coinbases to detect conflicting histories during a withdrawal. [Bitcoin bridge research](../architecture/bitcoin-bridge.mdx)
 
 ## Why build on Bitcoin mining?
@@ -25,7 +25,7 @@ A participating mining pool can reuse the same SHA-256 work to compete for rewar
 
 ## Follow the payment
 
-A wallet sending a payment on zkSYS first gets a local execution receipt. The operator groups transactions into a batch, publishes its data on Core, and submits the batch for settlement. In the direct design NEVM checks the proof and records the result. A ChainLock on the corresponding Core block or a descendant protects that record against a competing history. The public Genesis example below used an intermediate chain called Gateway. [Batch flow diagram](../architecture/overview.mdx#where-one-zksys-batch-goes) · [Trace a public testnet transaction](../reference/zksys.mdx#trace-a-public-testnet-transaction)
+A zkSYS wallet receives a receipt when the application processes a payment. The application publishes its batch data on Core. A contract on NEVM verifies the batch proof and records the result. Once a ChainLock covers the Core block anchoring that settlement, nodes reject any competing history that omits it. [Follow the batch](../architecture/overview.mdx#where-one-zksys-batch-goes) · [Check a receipt](../reference/zksys.mdx#check-a-transaction-receipt)
 
 ## Where the other pieces fit
 

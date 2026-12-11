@@ -9,24 +9,24 @@ sidebar_position: 6
 | Topic | Sources |
 | --- | --- |
 | Core and NEVM | [Syscoin Core releases](https://github.com/syscoin/syscoin/releases) · [NEVM client releases](https://github.com/syscoin/go-ethereum/releases) · [Network status](../intro/status.mdx) |
-| Post-quantum ChainLocks | [Certificate format and activation](https://github.com/syscoin/syscoin/blob/b3b4f643383a2149807a25fe38d26b5f058daa60/doc/pq-chainlocks.md) · [SLH-DSA implementation notes](https://github.com/syscoin/syscoin/blob/b3b4f643383a2149807a25fe38d26b5f058daa60/src/crypto/slhdsa/README.md) |
-| zkSYS | [Server v0.24.4](https://github.com/syscoin/zksync-os-server/tree/v0.24.4) · [Airbender prover design](https://github.com/syscoin/zksync-airbender/blob/b91eeaecc4d1b9a42ea6843432bb3e014899b303/docs/philosophy_and_logic.md) · [V8 proof encoding](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/l1_sender/src/commands/prove.rs#L434-L509) |
-| Data publication | [PoDA encoding](../architecture/data-availability.mdx#what-the-hash-commits-to) · [Bitcoin DA publication queue](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/docs/src/guides/bitcoin_da_publication_queue.md) |
-| UTXO assets and Z-DAG | [Syscoin 4 whitepaper](https://syscoin.org/file/syscoin4-whitepaper.pdf) · [Z-DAG paper](https://syscoin.org/zdag_syscoin_whitepaper.pdf) · [Whiteblock Core 4 report](https://syscoin.org/tps_whiteblock_syscoin_report.pdf) · [Core 5.x assets](../tech/tokens.mdx) |
+| Post-quantum ChainLocks | [Signing roles and keys](../architecture/post-quantum.mdx#signing-roles-and-keys) · [Certificate verification](../architecture/post-quantum.mdx#what-a-full-node-verifies) |
+| zkSYS | [Node source](https://github.com/syscoin/zksync-os-server/tree/main) · [Batch verification on NEVM](../architecture/zksys.mdx#follow-an-application-transaction) |
+| Data publication | [PoDA encoding](../architecture/data-availability.mdx#what-the-hash-commits-to) · [Bitcoin DA publication queue](https://github.com/syscoin/zksync-os-server/blob/main/docs/src/guides/bitcoin_da_publication_queue.md) |
+| UTXO assets and Z-DAG | [Asset rules](../tech/tokens.mdx) · [Z-DAG paper](https://syscoin.org/zdag_syscoin_whitepaper.pdf) · [Transfer status](../tech/z-dag.mdx) |
 | Bitcoin bridge research | [Syscoin bridge paper](https://syscoin.org/btc_bridge.pdf) · [BitVM2](https://bitvm.org/bitvm_bridge.pdf) · [Syscoin bridge design](../architecture/bitcoin-bridge.mdx) |
 
 ## Cryptography and proofs
 
 - FIPS 205 specifies SLH-DSA. The post-quantum Sentry identity scheme uses the SHAKE-128s profile. ChainLock votes use scheduled WOTS+ keys. [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final) · [Post-quantum ChainLocks](../architecture/post-quantum.mdx)
-- The zkSYS smart-account precompile uses the separate SLH-DSA-SHA2-128-24 profile. A signer must enforce the limit of 2²⁴ signatures per key. ERC-4337 describes the smart-account operation format. [NIST SP 800-230 draft](https://csrc.nist.gov/pubs/sp/800/230/ipd) · [Implementation and conformance notes](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/contracts/README.md#slh-dsa-sha2-128-24-verifier-status) · [ERC-4337](https://eips.ethereum.org/EIPS/eip-4337)
-- Core PoDA accepts BLAKE2s and legacy Ethereum Keccak-256. [BLAKE2s, RFC 7693](https://www.rfc-editor.org/rfc/rfc7693) · [PoDA digest encoding](../architecture/data-availability.mdx#what-the-hash-commits-to)
-- Airbender uses DEEP-FRI to prove RISC-V execution. A wrapped proof also depends on the deployed wrapper. [FRI paper](https://doi.org/10.4230/LIPIcs.ICALP.2018.14) · [DEEP-FRI](https://arxiv.org/abs/1903.12243) · [zkSYS proving and wrapping](../architecture/zksys.mdx#why-there-are-two-proof-stages)
+- The zkSYS account design uses a hash-based signature to authorize an action and a fresh key commitment. The frame format lets the account apply its own validation policy. [SHRINCS specification](https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md) · [EIP-8141](https://eips.ethereum.org/EIPS/eip-8141) · [Key rotation](../architecture/zksys.mdx#wallets-and-post-quantum-account-authorization)
+- Core PoDA accepts BLAKE2s and Keccak-256. [BLAKE2s, RFC 7693](https://www.rfc-editor.org/rfc/rfc7693) · [PoDA digest encoding](../architecture/data-availability.mdx#what-the-hash-commits-to)
+- The direct settlement design uses GKR and WHIR to verify computation against the expected batch input. [Airbender Prime](https://www.zksync.io/blog/introducing-airbender-prime) · [WHIR paper](https://eprint.iacr.org/2024/1586) · [Batch verification](../architecture/zksys.mdx#follow-an-application-transaction)
 
 ## Design essays by Jagdeep Sidhu
 
-### How the design developed {#from-a-computational-court-to-authority-over-scarce-resources}
+### What can independent applications share? {#from-a-computational-court-to-authority-over-scarce-resources}
 
-The 2021 design used the term *computational court* for a common settlement layer. Applications could execute independently while users relied on shared rules to settle claims. Later essays applied the same idea to published data, Bitcoin interoperability, and delegated authority. [Coordinated financial computing](https://jsidhu.medium.com/a-design-for-an-efficient-coordinated-financial-computing-platform-ab27e8a825a0)
+Applications can execute independently and use a shared settlement layer to resolve claims. The *computational court* analogy gives that layer a narrow job. It checks evidence against agreed rules, while each application decides how to run. [Coordinated financial computing](https://jsidhu.medium.com/a-design-for-an-efficient-coordinated-financial-computing-platform-ab27e8a825a0)
 
 ### Essays and demonstrations by date
 
@@ -45,19 +45,9 @@ The 2021 design used the term *computational court* for a common settlement laye
 - **Crypto Coin Show, April 2025.** Independent validation at 1:32, wallet authority and compute at 8:32, Bitcoin mining and a BTC reserve at 20:18. [Recording](https://www.youtube.com/watch?v=o422mFegMgY) · [Publisher transcript](https://cryptocoinshow.com/interview/zk-smart-contracts-btc-bridge-ai-integration-w-syscoin-jag-sidhu-interview/)
 - **Token for Your Thoughts, June 2025.** Modular scaling at 9:50, AI and Sentry Nodes at 18:30, the 2025 Robin Bridge proposal at 27:40. [Episode and chapters](https://www.buzzsprout.com/2430628/episodes/17310427-scaling-bitcoin-without-compromises-jagdeep-sidhu-on-10-years-of-building-syscoin)
 
-### Earlier proposals for cross-chain data and Bitcoin collateral
-
-The zkDA proposal explored a light client for verifying Syscoin data commitments on another chain. The Bitcoin Layer 0 essay explored difficulty-based stBTC. The current Bitcoin bridge research uses Bitcoin coinbase references as evidence for disputing a withdrawal. [zkDA proposal](https://syscoin.org/news/introducing-zkda) · [Bitcoin Layer 0 essay](https://jsidhu.medium.com/rollux-creating-a-new-layer-0-for-bitcoin-modularity-e2d737c99168) · [Bitcoin bridge research](../architecture/bitcoin-bridge.mdx)
-
 ## Institutions, computation, and shared resources
 
 For the intellectual background to the [delegated-authority guide](../intro/human-and-ai.mdx), read Turing on machine intelligence and Ostrom on how communities govern shared resources. [*Computing Machinery and Intelligence*](https://doi.org/10.1093/mind/LIX.236.433) · [*Governing the Commons* excerpt](https://assets.cambridge.org/97811075/69782/excerpt/9781107569782_excerpt.pdf) · [Ostrom’s 2009 prize lecture](https://www.nobelprize.org/uploads/2018/06/ostrom_lecture.pdf)
-
-## Project milestones
-
-- [PoDA on Tanenbaum](https://syscoin.org/news/syscoin-poda-is-live-on-the-tanenbaum-network)
-- [Genesis public testnet launch](https://syscoin.org/news/zksys-genesis-public-testnet-is-live)
-- [zkSYS update on compact Gateway references and hash-based smart accounts](https://syscoin.org/news/zksys-update)
 
 ## Public posts by Jagdeep Sidhu
 

@@ -1,5 +1,7 @@
 # Proof of Data Availability
 
-PoDA lets a publisher put data on Syscoin Core and refer to it by its hash. Core nodes receive the full bytes when validating a fresh publication. A zkSYS Edgechain can publish a batch this way and send only its ordered blob identifiers to Gateway. Anyone with a copy can hash it and compare the result with the commitment. [Data availability architecture](../architecture/data-availability.mdx) · [Core RPC reference](../reference/core.mdx)
+Proof of Data Availability (PoDA) lets a publisher put data on Syscoin Core and refer to it by its hash. Core nodes receive the full bytes when validating a fresh publication. Anyone with a copy can hash it and compare the result with the commitment.
+
+In the direct zkSYS settlement design, Core receives the batch data. The settlement contracts on NEVM check the ordered blob identifiers against Core’s publication records. A separate proof check establishes whether the batch followed the execution rules. [Data availability architecture](../architecture/data-availability.mdx) · [Core RPC reference](../reference/core.mdx)
 
 Whole-blob validation costs bandwidth in proportion to the payload. Core keeps recent bytes for a limited period. After that, an application that needs to replay a batch relies on an archive for the blobs, the authenticated starting state, and the other execution inputs. [Retention and replay](../architecture/data-availability.mdx#what-can-someone-verify-a-week-later) · [Comparison with Ethereum PeerDAS, Celestia and Avail](../architecture/comparison.mdx#whole-payload-verification-and-data-availability-sampling)

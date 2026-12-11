@@ -4,14 +4,14 @@ description: Inspect Syscoin Core synchronization, AuxPoW, ChainLocks, Z-DAG, an
 sidebar_position: 1
 ---
 
-Run these commands against a local Syscoin Core node using `syscoin-cli` from the same release. Use `syscoin-cli help <command>` for the installed version’s argument list. [Core releases](https://github.com/syscoin/syscoin/releases) · [Core RPC source](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/rpc)
+Run these commands against a local Syscoin Core node using `syscoin-cli` from the same release. Use `syscoin-cli help <command>` for the installed version’s argument list. [Core releases](https://github.com/syscoin/syscoin/releases) · [Core RPC source](https://github.com/syscoin/syscoin/tree/master/src/rpc)
 
 | Network | Core CLI flag | Core default P2P port | Core default RPC port | NEVM chain ID |
 | --- | --- | --- | --- | --- |
 | Mainnet | Default | 8369 | 8370 | 57 |
 | Tanenbaum | `-testnet` | 18369 | 18370 | 5700 |
 
-Source defaults can be overridden locally. These are Core ports. NEVM's JSON-RPC uses its own endpoint and authentication configuration. [Core network parameters](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/kernel/chainparams.cpp) · [Core RPC port defaults](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/chainparamsbase.cpp)
+Source defaults can be overridden locally. These are Core ports. NEVM's JSON-RPC uses its own endpoint and authentication configuration. [Core network parameters](https://github.com/syscoin/syscoin/blob/master/src/kernel/chainparams.cpp) · [Core RPC port defaults](https://github.com/syscoin/syscoin/blob/master/src/chainparamsbase.cpp)
 
 ## Synchronization and inclusion
 
@@ -34,7 +34,7 @@ syscoin-cli getrawtransaction "TXID" true
 syscoin-cli getrawtransaction "TXID" true "BLOCK_HASH"
 ```
 
-Without a block hash, historical transaction lookup normally requires a transaction index. With a block hash, its data must still be present locally. For confirmation, check that the result corresponds to a block on the active chain and that its `confirmations` field meets your application's requirement. Indexing and pruning errors leave confirmation unresolved. [Transaction lookup help](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/rpc/rawtransaction.cpp)
+Without a block hash, historical transaction lookup normally requires a transaction index. With a block hash, its data must still be present locally. For confirmation, check that the result corresponds to a block on the active chain and that its `confirmations` field meets your application's requirement. Indexing and pruning errors leave confirmation unresolved. [Transaction lookup help](https://github.com/syscoin/syscoin/blob/master/src/rpc/rawtransaction.cpp)
 
 ## ChainLocks and Sentry Node status
 
@@ -46,9 +46,9 @@ syscoin-cli protx_capabilities
 syscoin-cli protx_info "PROREG_TXID"
 ```
 
-Use `masternode_status` on a configured Sentry Node. To check whether a transaction is ChainLocked, read `active_chainlock` and verify that the transaction is in the locked block or one of its ancestors. A node without an accepted ChainLock can return an error. [Mainnet ChainLock RPC](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/rpc/blockchain.cpp#L290-L380) · [Sentry Node RPC](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/rpc/masternode.cpp)
+Use `masternode_status` on a configured Sentry Node. To check whether a transaction is ChainLocked, read `active_chainlock` and verify that the transaction is in the locked block or one of its ancestors. A node without an accepted ChainLock can return an error. [Mainnet ChainLock RPC](https://github.com/syscoin/syscoin/blob/master/src/rpc/blockchain.cpp) · [Sentry Node RPC](https://github.com/syscoin/syscoin/blob/master/src/rpc/masternode.cpp)
 
-In a test environment with post-quantum ChainLocks enabled, the RPC reports the accepted certificate with fields such as `logicalid`, `witnessid`, `signer_bitmaps`, and `signature_count`. [Post-quantum ChainLock RPC](https://github.com/syscoin/syscoin/blob/b3b4f643383a2149807a25fe38d26b5f058daa60/src/rpc/blockchain.cpp#L366-L432)
+In a test environment with post-quantum ChainLocks enabled, the RPC reports the accepted certificate with fields such as `logicalid`, `witnessid`, `signer_bitmaps`, and `signature_count`.
 
 ## Merge-mining
 
@@ -58,7 +58,7 @@ syscoin-cli help submitauxblock
 syscoin-cli getblock "SYSCOIN_BLOCK_HASH" 1
 ```
 
-`createauxblock` returns the candidate hash, height, Syscoin previous block hash, bits, and the complete parent coinbase tag output in `coinbasescript`. A pool uses that output with the corresponding template and refreshes it when its Syscoin template changes. The read-only `getblock` output for an AuxPoW block helps confirm the work that Core accepted. Inspect local submit results and the actual accepted chain before counting successful Syscoin blocks. [Mining RPC source](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/rpc/mining.cpp#L1169-L1229)
+`createauxblock` returns the candidate hash, height, Syscoin previous block hash, bits, and the complete parent coinbase tag output in `coinbasescript`. A pool uses that output with the corresponding template and refreshes it when its Syscoin template changes. The read-only `getblock` output for an AuxPoW block helps confirm the work that Core accepted. Inspect local submit results and the actual accepted chain before counting successful Syscoin blocks. [Mining RPC source](https://github.com/syscoin/syscoin/blob/master/src/rpc/mining.cpp)
 
 ## Z-DAG status
 
@@ -81,7 +81,7 @@ syscoin-cli -regtest help protx_register_operator_prepare
 syscoin-cli -regtest help protx_decode_operator_request
 ```
 
-In the hosted-operator workflow, the operator keeps the operator secret and ChainLock seed private. The owner and operator exchange a funded registration request and owner authorization. For the current mainnet registration workflow, see the [Sentry Node setup guide](../guides/sentrynode_setup.mdx). [Hosted-operator protocol](https://github.com/syscoin/syscoin/blob/b3b4f643383a2149807a25fe38d26b5f058daa60/doc/pq-chainlocks.md#L297-L345)
+In the hosted-operator workflow, the operator keeps the operator secret and ChainLock seed private. The owner and operator exchange a funded registration request and owner authorization. For the current mainnet registration workflow, see the [Sentry Node setup guide](../guides/sentrynode_setup.mdx).
 
 ## NEVM and data inspection
 
@@ -92,7 +92,7 @@ syscoin-cli help listnevmblobdata
 syscoin-cli getnevmblobdata "VERSION_HASH_OR_TXID" false
 ```
 
-Compare the NEVM height and block hash reported by Core with `eth_getBlockByNumber` on the same network. Review `getnevmblockchaininfo` output before sharing because it includes the local NEVM client’s command line. Passing `false` to `getnevmblobdata` requests metadata only. [Core NEVM RPC source](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/services/rpc/nevmrpc.cpp) · [Retrieve and verify a blob](./zksys.mdx#read-a-core-blob)
+Compare the NEVM height and block hash reported by Core with `eth_getBlockByNumber` on the same network. Review `getnevmblockchaininfo` output before sharing because it includes the local NEVM client’s command line. Passing `false` to `getnevmblobdata` requests metadata only. [Core NEVM RPC source](https://github.com/syscoin/syscoin/blob/master/src/services/rpc/nevmrpc.cpp) · [Retrieve and verify a blob](./zksys.mdx#read-a-core-blob)
 
 Set `NEVM_RPC` to your NEVM JSON-RPC URL to compare the latest and finalized blocks.
 
@@ -103,6 +103,6 @@ curl -fsS "$NEVM_RPC" -H 'Content-Type: application/json' \
   --data '{"jsonrpc":"2.0","id":2,"method":"eth_getBlockByNumber","params":["finalized",false]}'
 ```
 
-The endpoint can have a `latest` block while `finalized` is unavailable. Check the response to the finalized query before using it in a settlement decision. [NEVM block selectors](https://github.com/syscoin/go-ethereum/blob/v5.1.0/eth/api_backend.go#L150-L182)
+The endpoint can have a `latest` block while `finalized` is unavailable. Check the response to the finalized query before using it in a settlement decision. [NEVM block selectors](https://github.com/syscoin/go-ethereum/blob/master/eth/api_backend.go)
 
 For the model behind those checks, see [Syscoin Core and NEVM](../architecture/core.mdx) and [PQ ChainLocks](../architecture/post-quantum.mdx).

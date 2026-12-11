@@ -37,16 +37,14 @@ zkSYS adds execution chains called **Edgechains**. An Edgechain executes transac
   <figcaption>Publication and proving can proceed in parallel after the batch is sealed. A proof for another batch cannot authorize this one.</figcaption>
 </figure>
 
-The **earlier testnet route** used a separate settlement chain called Gateway. A public example starts in Genesis block **10,968** and follows the payment through Gateway to Tanenbaum NEVM. Gateway batch **9,448** used a mock proof in this example. [Trace the transaction](../reference/zksys.mdx#trace-a-public-testnet-transaction)
-
 ### Which record answers which question?
 
 | To check… | Look up |
 | --- | --- |
 | Whether the application processed the transaction | The Edgechain receipt and event logs. |
-| Which data was published | The Core publication and matching blob digests. Retrieve older blobs from an archive. [Verify a blob](../reference/zksys.mdx#read-a-core-blob) |
+| Which data was published | The Core publication and matching blob digests. After expiry, retrieve the bytes from an archive. [Verify a blob](../reference/zksys.mdx#read-a-core-blob) |
 | Whether Core finalized the publication | The accepted ChainLock and the publication block's ancestry. [ChainLocks](./core.mdx#what-survives-a-finality-outage) |
-| Whether the batch settled | The batch execution event and accepted proof on NEVM. Match the chain, batch, expected inputs and verifier. For a Gateway deployment, follow both linked executions. [Settlement trace](../reference/zksys.mdx#trace-a-public-testnet-transaction) |
+| Whether the batch settled | The batch execution event and accepted proof on NEVM. Match the chain, batch, expected inputs and verifier. [Check the settlement](./zksys.mdx#follow-an-application-transaction) |
 | Whether a cross-chain transfer completed | The execution record on the destination chain. [zkSYS transaction lifecycle](./zksys.mdx#follow-an-application-transaction) |
 
 ## Why Core and zkSYS run at different speeds
@@ -79,4 +77,4 @@ In the zkSYS issuance design, eligible SYS stake or Sentry collateral sets rewar
 | Post-quantum ChainLocks | Hash-based signatures authenticate Sentry operators and their votes. |
 | zkSYS proofs | Hash commitments bind the prover to data checked by the proof system. |
 
-[Proof of Data Availability](./data-availability.mdx) · [Post-quantum ChainLocks](./post-quantum.mdx) · [zkSYS proof stages](./zksys.mdx#why-there-are-two-proof-stages)
+[Proof of Data Availability](./data-availability.mdx) · [Post-quantum ChainLocks](./post-quantum.mdx) · [zkSYS verification](./zksys.mdx#how-to-verify-settlement)

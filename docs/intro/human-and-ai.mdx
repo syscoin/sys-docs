@@ -24,7 +24,7 @@ flowchart TD
 
 ### What counts as a truth state?
 
-Participants with access to the ledger can check the grant, the ordering of transactions, and the recorded booking. A validity proof can establish that the program applied the agreed rule to its committed inputs. A signed report identifies who attested to an outage. The cooperative's appeals policy determines what weight to give that report and who can authorize a remedy. [Truth States](https://jsidhu.medium.com/truth-states-consciousness-and-decentralized-intelligence-d5415da47dc6) · [zkSYS proof stages](../architecture/zksys.mdx#why-there-are-two-proof-stages)
+Participants with access to the ledger can check the grant, the ordering of transactions, and the recorded booking. A validity proof can establish that the program applied the agreed rule to its committed inputs. A signed report identifies who attested to an outage. The cooperative's appeals policy determines what weight to give that report and who can authorize a remedy. [Truth States](https://jsidhu.medium.com/truth-states-consciousness-and-decentralized-intelligence-d5415da47dc6) · [How NEVM checks the proof](../architecture/zksys.mdx#follow-an-application-transaction)
 
 ### If the operator stops cooperating
 
@@ -32,9 +32,9 @@ A signed revocation takes effect when the application processes it. If a sequenc
 
 ## Where Syscoin fits
 
-In the zkSYS design, an application runs on an Edgechain. It publishes batch data to Syscoin Core. In the direct settlement design, an NEVM contract verifies the proof for that batch. The participants can check that the contract applied their rule, even if the agent that submitted the transaction goes offline. To verify an older decision, a participant needs access to the retained batch data and an authenticated starting state. Choose a retention period that covers the application's dispute window. [System architecture](../architecture/overview.mdx) · [What to retain](../architecture/data-availability.mdx#what-can-someone-verify-a-week-later)
+The booking contract runs on a zkSYS Edgechain. Core publishes the batch data. On Syscoin L1, an NEVM contract checks the proof for that batch. Once a ChainLock covers the settlement, the participants can agree on the booking even if the agent that made it goes offline.
 
-A public Genesis testnet payment shows the earlier settlement route. Its Edgechain batch settled on Gateway, and the enclosing Gateway batch reached Tanenbaum NEVM using a mock proof. Check the deployed verifier and network status before relying on validity-proof enforcement. [Trace the testnet payment](../reference/zksys.mdx#trace-a-public-testnet-transaction) · [Network status](./status.mdx)
+To audit a booking, keep the batch data and an authenticated starting state for at least the dispute period. The proof establishes how the contract applied its rule. Checking whether the telescope delivered the promised observations still takes independent evidence. [System architecture](../architecture/overview.mdx) · [What to retain](../architecture/data-availability.mdx#what-can-someone-verify-a-week-later)
 
 ## Verification across distance
 

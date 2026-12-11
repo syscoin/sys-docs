@@ -1,17 +1,17 @@
 ---
 title: Set up merged mining
 image: /img/social/bitcoin-mining-hall.jpg
-description: Integrate Core v5.1.3 AuxPoW templates into a Bitcoin-compatible pool and verify Syscoin acceptance.
+description: Integrate Syscoin Core AuxPoW templates into a Bitcoin-compatible pool and verify Syscoin acceptance.
 sidebar_position: 6
 ---
 
-To add Syscoin to a Bitcoin pool, the template server requests a candidate from Core v5.1.3 and includes two commitments in the parent coinbase. When a miner finds a header that meets the Syscoin target, the pool submits the auxiliary proof to the Core node that issued the candidate. [How Core validates merged work](../architecture/core.mdx#what-bitcoin-merge-mining-contributes)
+To add Syscoin to a Bitcoin pool, the template server requests a candidate from Syscoin Core and includes two commitments in the parent coinbase. When a miner finds a header that meets the Syscoin target, the pool submits the auxiliary proof to the Core node that issued the candidate. [How Core validates merged work](../architecture/core.mdx#what-bitcoin-merge-mining-contributes)
 
 ## Prepare the template node
 
-Install Core v5.1.3 and its bundled NEVM client, `sysgeth` v5.1.0. Give the template server private Core RPC access. Wait for Core and NEVM to sync, then check the network and the pool’s Syscoin payout address. [Core release notes](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/doc/release-notes/release-notes-5.1.3.md)
+Install Syscoin Core together with the NEVM client (`sysgeth`) bundled with that release. Give the template server private Core RPC access. Wait for Core and NEVM to sync, then check the network and the pool’s Syscoin payout address.
 
-To set the NEVM beneficiary for this client version, add `gethcommandline=--miner.etherbase=YOUR_NEVM_ADDRESS` to `syscoin.conf`. The bundled client still uses the deprecated flag to build Syscoin blocks. Check the beneficiary on the first accepted NEVM block. [NEVM fee-recipient option](https://github.com/syscoin/go-ethereum/blob/73b431a9e695948ab6b2c483641e0b350a13972c/eth/backend.go#L355-L370)
+To set the NEVM beneficiary, add `gethcommandline=--miner.etherbase=YOUR_NEVM_ADDRESS` to `syscoin.conf`. The client marks the flag as deprecated but still reads it when building Syscoin blocks. Check the beneficiary on the first accepted NEVM block. [NEVM fee-recipient option](https://github.com/syscoin/go-ethereum/blob/master/eth/backend.go)
 
 ```bash
 syscoin-cli getblockchaininfo
@@ -46,7 +46,7 @@ flowchart TD
    syscoin-cli submitauxblock "$SYS_TEMPLATE_HASH" "$SERIALIZED_AUXPOW"
    ```
 
-When the Syscoin tip changes, fetch fresh work and replace the template's proof inputs and reference output together. Treat a Core restart as a template refresh too. If the pool has redundant backends, monitor the candidate origin per worker. Core stores the candidate locally, and a solver can otherwise send the proof to a backend that has never seen that candidate. [Mining RPC definitions](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/rpc/mining.cpp#L1169-L1235) · [Template cache and reference builder](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/rpc/auxpow_miner.cpp#L306-L415) · [AuxPoW serialization](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/auxpow.h)
+When the Syscoin tip changes, fetch fresh work and replace the template's proof inputs and reference output together. Treat a Core restart as a template refresh too. If the pool has redundant backends, monitor the candidate origin per worker. Core stores the candidate locally, and a solver can otherwise send the proof to a backend that has never seen that candidate. [Mining RPC definitions](https://github.com/syscoin/syscoin/blob/master/src/rpc/mining.cpp) · [Template cache and reference builder](https://github.com/syscoin/syscoin/blob/master/src/rpc/auxpow_miner.cpp) · [AuxPoW serialization](https://github.com/syscoin/syscoin/blob/master/src/auxpow.h)
 
 ## Confirm accepted work
 
@@ -65,4 +65,4 @@ syscoin-cli getblockhash "$SYS_BLOCK_HEIGHT"
 syscoin-cli getblock "$SYS_BLOCK_HASH" 1
 ```
 
-Verify the active block hash at the submitted height and inspect its `auxpow` object. For a job also mined on Bitcoin, match the hash of the attached parent header against the Bitcoin block hash. The visible `sys` output references an ancestor, so it can repeat across several valid jobs. A persistent mismatch calls for comparing the output in each worker's dispatched job with that worker's current `createauxblock` response. [Accepted-block test](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/test/functional/auxpow_mining.py#L68-L156) · [Core RPC reference](../reference/core.mdx)
+Verify the active block hash at the submitted height and inspect its `auxpow` object. For a job also mined on Bitcoin, match the hash of the attached parent header against the Bitcoin block hash. The visible `sys` output references an ancestor, so it can repeat across several valid jobs. A persistent mismatch calls for comparing the output in each worker's dispatched job with that worker's current `createauxblock` response. [Accepted-block test](https://github.com/syscoin/syscoin/blob/master/test/functional/auxpow_mining.py) · [Core RPC reference](../reference/core.mdx)

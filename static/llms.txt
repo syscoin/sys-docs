@@ -1,8 +1,8 @@
 # Syscoin developer and agent reference
 
-> Public RPC endpoints, UTXO transaction tools, and release status for Syscoin Core, NEVM and zkSYS.
+> Public RPC endpoints, UTXO transaction tools, and network status for Syscoin Core, NEVM and zkSYS.
 
-Check [deployment status](https://docs.syscoin.org/docs/intro/status) before interpreting a receipt. [Direct zkSYS settlement](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) verifies the application batch on NEVM. The older Genesis trace used Gateway and a mock proof. Check [native spend authorization](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending), the batch verifier and [ChainLock coverage](https://docs.syscoin.org/docs/architecture/post-quantum#what-a-full-node-verifies) separately.
+Check [deployment status](https://docs.syscoin.org/docs/intro/status) before interpreting a receipt. [Direct zkSYS settlement](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) verifies the application batch on NEVM. Check [native spend authorization](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending), the batch verifier and [ChainLock coverage](https://docs.syscoin.org/docs/architecture/post-quantum#what-a-full-node-verifies) separately.
 
 ## Commands and references
 
@@ -49,7 +49,7 @@ syscoin-cli getblockheader "$tip"
 | Check an unconfirmed Syscoin Platform Token payment | [Z-DAG status codes](https://docs.syscoin.org/docs/dev-resources/sys/z-dag) · [Local Core commands](https://docs.syscoin.org/docs/reference/core#z-dag-status) |
 | Retrieve a blob and verify its BLAKE2s digest | [Read and hash a Core blob](https://docs.syscoin.org/docs/reference/zksys#read-a-core-blob) |
 | Verify direct settlement | [Match a zkSYS proof to the expected batch on NEVM](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) |
-| Reproduce the earlier Genesis route | [Genesis, Gateway and NEVM testnet records](https://docs.syscoin.org/docs/reference/zksys#trace-a-public-testnet-transaction) |
+| Check a transaction | [Read a zkSYS receipt and identify the settlement evidence](https://docs.syscoin.org/docs/reference/zksys#check-a-transaction-receipt) |
 | Check which features are live on the selected network | [Network status](https://docs.syscoin.org/docs/intro/status) · [Protocol glossary](https://docs.syscoin.org/docs/reference/glossary) · [Research and specifications](https://docs.syscoin.org/docs/reference/research) |
 | Inspect a funding proposal, vote, or treasury payment | [Governance commands](https://docs.syscoin.org/docs/guides/governance#inspect-proposals-and-the-schedule) · [Dynamic budget and payout example](https://docs.syscoin.org/docs/governance/dynamic-governance) |
 
@@ -68,34 +68,26 @@ Genesis is the public zkSYS Edgechain testnet. You can read it immediately over 
 3. **Bridge funds if needed.** The Portal bridge supports transfers between Tanenbaum NEVM and Genesis. The zkSYS Bridge also offers a route from Ethereum Sepolia through Tanenbaum NEVM. Select the source, destination and token to see available routes. [Portal bridge](https://portal.tanenbaum.io/bridge) · [zkSYS Bridge](https://bridge-zk.tanenbaum.io)
 4. **Check the receipt.** Open **Transfers** in the Portal or paste the Genesis transaction hash into the explorer. For a bridge deposit, check the destination receipt to confirm the transfer arrived. [Genesis explorer](https://explorer-zk.tanenbaum.io)
 
-For a first read without a wallet, this request returns the Genesis chain ID (`0xdee1`), client version and sync status. Match the results by request ID.
+For a first read without a wallet, this request returns the Genesis chain ID (`0xdee1`) and sync status. Match the results by request ID.
 
 ```bash
 zk_rpc=https://rpc-zk.tanenbaum.io
 curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data '[
   {"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]},
-  {"jsonrpc":"2.0","id":2,"method":"web3_clientVersion","params":[]},
-  {"jsonrpc":"2.0","id":3,"method":"eth_syncing","params":[]}
+  {"jsonrpc":"2.0","id":2,"method":"eth_syncing","params":[]}
 ]' | jq '.[] | {id, result, error}'
 ```
 
 ### Public Genesis testnet
 
-The Genesis records below use the earlier route. The application ran on Genesis, its batch settled on Gateway and the enclosing Gateway batch settled on Tanenbaum NEVM. Each chain has its own block heights, transaction hashes and explorer. For the [direct settlement design](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction), match the application batch to the NEVM verifier directly. [Published Genesis settings](https://syscoin.org/news/zksys-genesis-public-testnet-is-live)
+Use Genesis to check application execution. For settlement, check [network status](https://docs.syscoin.org/docs/intro/status) and identify the settlement contract for your deployment.
 
 | Test network and role | Chain ID | RPC | Public explorer |
 | --- | --- | --- | --- |
 | zkSYS Genesis · application execution | 57057 · `0xdee1` | [Public Genesis RPC](https://rpc-zk.tanenbaum.io) | [Genesis explorer](https://explorer-zk.tanenbaum.io) |
-| Gateway · Edgechain settlement | 57001 · `0xdea9` | [Gateway RPC, operator access](https://rpc-gw.tanenbaum.io) | [Gateway explorer](https://explorer-gw.tanenbaum.io) · [Public blocks API](https://explorer-gw.tanenbaum.io/api/v2/blocks) |
-| Tanenbaum NEVM · Gateway settlement | 5700 · `0x1644` | [Public NEVM RPC](https://rpc.tanenbaum.io) | [Tanenbaum explorer](https://explorer.tanenbaum.io) |
+| Tanenbaum NEVM · L1 contracts | 5700 · `0x1644` | [Public NEVM RPC](https://rpc.tanenbaum.io) | [Tanenbaum explorer](https://explorer.tanenbaum.io) |
 
-Gateway restricts its JSON-RPC by operator IP allowlist. Public clients can read indexed Gateway blocks and execution events through the explorer API. This call returns the latest indexed Gateway block. [Gateway access policy](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/docs/src/guides/gateway_launch.md#L1767-L1772)
-
-```bash
-curl -fsS https://explorer-gw.tanenbaum.io/api/v2/blocks | jq -e '.items[0] | {height, hash}'
-```
-
-The next request returns the latest and finalized block hashes reported by this node. If the finalized query returns `null` or an error, the endpoint has supplied no finalized block for that request. The worked transaction below follows settlement on Gateway and NEVM.
+The following request compares the latest and finalized blocks reported by the selected node. If the finalized query returns an error or `null`, the endpoint has supplied no finalized block for this check.
 
 ```bash
 curl --fail --silent --show-error "$zk_rpc" \
@@ -105,6 +97,43 @@ curl --fail --silent --show-error "$zk_rpc" \
     {"jsonrpc":"2.0","id":2,"method":"eth_getBlockByNumber","params":["finalized",false]}
   ]' | jq '.[] | {id, error, block: (.result | if . then {number, hash} else null end)}'
 ```
+
+### Check a transaction receipt
+
+Set `tx_hash` to your transaction hash and `zk_rpc` to the application chain’s RPC endpoint.
+
+```bash
+jq -nc --arg tx "$tx_hash" \
+  '{jsonrpc:"2.0",id:1,method:"eth_getTransactionReceipt",params:[$tx]}' | \
+  curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data-binary @- | \
+  jq '{error, receipt: (.result | if . then {transactionHash, blockNumber, blockHash, status, logs} else null end)}'
+```
+
+A missing receipt leaves execution unconfirmed. A status of `0x0` means execution failed. For `0x1`, check the emitting contract and logs to confirm the expected action. A successful receipt alone cannot establish settlement.
+
+#### Find the batch containing the transaction
+
+On nodes that support [`zks_getBatchByBlockNumber`](https://github.com/syscoin/zksync-os-server/blob/main/lib/rpc_api/src/zks.rs), set `block_hex` to the receipt’s `blockNumber`, including the `0x` prefix. The RPC takes a decimal block number.
+
+```bash
+block_number=$(printf '%d' "${block_hex:?Set block_hex from the receipt}")
+jq -nc --argjson block "$block_number" \
+  '{jsonrpc:"2.0",id:1,method:"zks_getBatchByBlockNumber",params:[$block]}' | \
+  curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data-binary @- | \
+  jq '{error, batch: .result.batch_info.batch_number, range: .result.block_range,
+       commitment: .result.batch_info.commitment}'
+```
+
+Confirm that the returned block range includes the receipt’s block. An error or a missing batch leaves the lookup unresolved.
+
+#### Verify settlement on Syscoin
+
+Use these checks for deployments configured to settle directly on NEVM. A Genesis receipt alone does not tell you which settlement path a batch used.
+
+1. **Identify the batch.** Match the chain ID, batch number and commitment to the settlement record. Check the ordered list of Core blob digests.
+2. **Check the data.** [Retrieve the blobs](https://docs.syscoin.org/docs/reference/zksys#read-a-core-blob) from Core or an archive. Hash the bytes and match the ordered identifiers to the batch commitment.
+3. **Check the verifier.** On NEVM, identify the settlement contract and verify that it accepted the expected batch input and executed that batch. A proof for another batch cannot establish this result. [Compare two proofs](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction)
+4. **Check finality.** Match the NEVM settlement block to its Core anchor. Check that a verified ChainLock covers the anchor or a descendant. A lock covering only the data publication does not establish settlement finality. [Core finality checks](https://docs.syscoin.org/docs/reference/core#chainlocks-and-sentry-node-status)
 
 ## NEVM JSON-RPC
 
@@ -150,17 +179,17 @@ For contract deployment, see [Foundry](https://docs.syscoin.org/docs/dev-resourc
 
 [Canonical page](https://docs.syscoin.org/docs/dev-resources/documentation/javascript-sdk-ref/syscoinjs)
 
-SyscoinJS connects JavaScript applications to Syscoin’s UTXO chain. It can look up transactions and available outputs through Blockbook, select inputs, and build a partially signed Bitcoin transaction (PSBT) for a wallet to approve. Pali v5 uses `syscoinjs-lib@2.0.0` to retrieve previous transactions and interpret PSBT inputs and outputs. The examples below use the same version. [Pali’s package pin](https://github.com/syscoin/pali-wallet/blob/6d711f162f8bd64a7ac8c408bedeaf918381c0c3/package.json#L108) · [Pali’s transaction lookup](https://github.com/syscoin/pali-wallet/blob/6d711f162f8bd64a7ac8c408bedeaf918381c0c3/source/scripts/Background/controllers/transactions/syscoin.ts#L142) · [Pali’s PSBT handling](https://github.com/syscoin/pali-wallet/blob/6d711f162f8bd64a7ac8c408bedeaf918381c0c3/source/utils/syscoinPsbtValues.ts) · [Published SDK](https://www.npmjs.com/package/syscoinjs-lib/v/2.0.0)
+SyscoinJS connects JavaScript applications to Syscoin’s UTXO chain. It can look up transactions and available outputs through Blockbook, select inputs, and build a partially signed Bitcoin transaction (PSBT) for a wallet to approve. Pali uses the SDK to look up transactions and interpret PSBT inputs and outputs. [Pali’s transaction lookup](https://github.com/syscoin/pali-wallet/blob/master/source/scripts/Background/controllers/transactions/syscoin.ts) · [Pali’s PSBT handling](https://github.com/syscoin/pali-wallet/blob/master/source/utils/syscoinPsbtValues.ts) · [Published SDK](https://www.npmjs.com/package/syscoinjs-lib)
 
 ### Install in a Node.js project
 
-The examples run with Node.js 22. In a new directory, initialize the project before installing the SDK.
+Use a supported Node.js release. In a new directory, initialize the project and install the SDK.
 
 ```bash
 mkdir syscoinjs-quickstart
 cd syscoinjs-quickstart
 npm init -y
-npm install --save-exact syscoinjs-lib@2.0.0
+npm install syscoinjs-lib
 ```
 
 ### Read a transaction on mainnet
@@ -197,7 +226,7 @@ The transaction’s `blockHash` is `6c5dc51f2e929822702fcac8281081f05088972c1ddd
 
 ### Build an unsigned Tanenbaum payment
 
-This offline example spends a **fictional** 100,000-satoshi output, pays 40,000 satoshis to a testnet address, and returns the change. The builder has no signer or backend. It returns the unsigned PSBT for inspection. One SYS is 100,000,000 satoshis. SDK output amounts are `utils.BN` values in satoshis and the fee rate is in satoshis per virtual byte. [SDK builder and return values](https://github.com/syscoin/syscoinjs-lib/blob/05f2e08a46c0eae74e1c5ee06d1099e37f9f73d4/index.js#L739-L788) · [Syscoin address networks](https://github.com/syscoin/syscoinjs-lib/blob/05f2e08a46c0eae74e1c5ee06d1099e37f9f73d4/utils.js#L87-L111)
+This offline example spends a **fictional** 100,000-satoshi output, pays 40,000 satoshis to a testnet address, and returns the change. The builder has no signer or backend. It returns the unsigned PSBT for inspection. One SYS is 100,000,000 satoshis. SDK output amounts are `utils.BN` values in satoshis and the fee rate is in satoshis per virtual byte. [SDK builder and return values](https://github.com/syscoin/syscoinjs-lib/blob/master/index.js) · [Syscoin address networks](https://github.com/syscoin/syscoinjs-lib/blob/master/utils.js)
 
 ```bash
 node <<'JS'
@@ -229,11 +258,11 @@ main().catch(error => { console.error(error.message); process.exitCode = 1; });
 JS
 ```
 
-With this fixture and SDK version, the PSBT contains one input, the **40,000-satoshi payment**, **59,706 satoshis of change**, and a **294-satoshi fee**. In a wallet integration, the inputs come from the user’s actual outputs, change goes to their wallet, and the wallet authorizes the payment. Supplying a signer to `createTransaction` enables the SDK’s signing and submission path when no funding address or xpub is passed. Use the signer-free builder above when your application hands the PSBT to a wallet for approval. [Signing and submission behavior](https://github.com/syscoin/syscoinjs-lib/blob/05f2e08a46c0eae74e1c5ee06d1099e37f9f73d4/index.js#L761-L788)
+Check the payment amount and change output. Subtract the sum of the outputs from the 100,000-satoshi input to find the fee. In a wallet integration, the inputs come from the user’s actual outputs, change goes to their wallet, and the wallet authorizes the payment. Supplying a signer to `createTransaction` enables the SDK’s signing and submission path when no funding address or xpub is passed. Use the signer-free builder above when your application hands the PSBT to a wallet for approval. [Signing and submission behavior](https://github.com/syscoin/syscoinjs-lib/blob/master/index.js)
 
 ### Hand a payment to Pali in a browser
 
-A connected dApp can let the user review and sign a PSBT built from their **actual wallet inputs**. Build for the network selected in Pali’s UTXO mode. On the user’s approval action, pass the SDK’s JSON wrapper to `sys_sign`. The wrapper contains the Base64 PSBT and its serialized asset map. For an ordinary SYS payment the map is empty. `sys_sign` requests a signature in Pali. Broadcasting is a separate action. [SDK serialization](https://github.com/syscoin/syscoinjs-lib/blob/05f2e08a46c0eae74e1c5ee06d1099e37f9f73d4/utils.js#L2077-L2080) · [Pali signing method](https://github.com/syscoin/pali-wallet/blob/6d711f162f8bd64a7ac8c408bedeaf918381c0c3/source/scripts/Background/controllers/message-handler/method-registry.ts#L1297-L1309) · [Pali’s approval payload](https://github.com/syscoin/pali-wallet/blob/6d711f162f8bd64a7ac8c408bedeaf918381c0c3/source/scripts/Background/controllers/message-handler/popup-promise.ts#L173-L195)
+A connected dApp can let the user review and sign a PSBT built from their **actual wallet inputs**. Build for the network selected in Pali’s UTXO mode. On the user’s approval action, pass the SDK’s JSON wrapper to `sys_sign`. The wrapper contains the Base64 PSBT and its serialized asset map. For an ordinary SYS payment the map is empty. `sys_sign` requests a signature in Pali. Broadcasting is a separate action. [SDK serialization](https://github.com/syscoin/syscoinjs-lib/blob/master/utils.js) · [Pali signing method](https://github.com/syscoin/pali-wallet/blob/master/source/scripts/Background/controllers/message-handler/method-registry.ts) · [Pali’s approval payload](https://github.com/syscoin/pali-wallet/blob/master/source/scripts/Background/controllers/message-handler/popup-promise.ts)
 
 ```js
 import { utils } from 'syscoinjs-lib';
@@ -252,11 +281,11 @@ export async function requestPaliSignature(psbt, assets = new Map()) {
 
 | Task | Entry point |
 | --- | --- |
-| Look up available outputs for a public address | `utils.fetchBackendUTXOS(blockbook, address)`. The indexer reports values in satoshis. [UTXO lookup](https://github.com/syscoin/syscoinjs-lib/blob/05f2e08a46c0eae74e1c5ee06d1099e37f9f73d4/utils.js#L310-L359) |
-| Read an indexed block by hash | `utils.fetchBackendBlock(blockbook, blockHash)`. [Block lookup](https://github.com/syscoin/syscoinjs-lib/blob/05f2e08a46c0eae74e1c5ee06d1099e37f9f73d4/utils.js#L629-L659) |
-| Build a Syscoin Platform Token allocation transfer | `builder.assetAllocationSend(...)` takes an asset map keyed by GUID. Its outputs carry asset amounts and it uses SYS inputs for fees. [Allocation builder](https://github.com/syscoin/syscoinjs-lib/blob/05f2e08a46c0eae74e1c5ee06d1099e37f9f73d4/index.js#L790-L847) · [UTXO assets and Z-DAG](https://docs.syscoin.org/docs/tech/tokens) |
+| Look up available outputs for a public address | `utils.fetchBackendUTXOS(blockbook, address)`. The indexer reports values in satoshis. [UTXO lookup](https://github.com/syscoin/syscoinjs-lib/blob/master/utils.js) |
+| Read an indexed block by hash | `utils.fetchBackendBlock(blockbook, blockHash)`. [Block lookup](https://github.com/syscoin/syscoinjs-lib/blob/master/utils.js) |
+| Build a Syscoin Platform Token allocation transfer | `builder.assetAllocationSend(...)` takes an asset map keyed by GUID. Its outputs carry asset amounts and it uses SYS inputs for fees. [Allocation builder](https://github.com/syscoin/syscoinjs-lib/blob/master/index.js) · [UTXO assets and Z-DAG](https://docs.syscoin.org/docs/tech/tokens) |
 
-For raw REST calls, use the [Blockbook API reference](https://docs.syscoin.org/docs/dev-resources/documentation/javascript-sdk-ref/blockbook). To call an EVM contract, use [NEVM JSON-RPC](https://docs.syscoin.org/docs/reference/nevm) or the [zkSYS Genesis RPC](https://docs.syscoin.org/docs/reference/zksys#public-genesis-testnet).
+For raw REST calls, use the [Blockbook API reference](https://docs.syscoin.org/docs/dev-resources/documentation/javascript-sdk-ref/blockbook). To call an EVM contract, use [NEVM JSON-RPC](https://docs.syscoin.org/docs/reference/nevm) or the [zkSYS RPC](https://docs.syscoin.org/docs/reference/zksys).
 
 ## Syscoin in a Nutshell
 
@@ -274,14 +303,14 @@ People can share a budget, trade or delegate work to software without putting on
 
 - **Post-quantum ChainLocks.** SLH-DSA authenticates Sentry operators, and WOTS+ keys sign scheduled ChainLock votes. [Certificate verification](https://docs.syscoin.org/docs/architecture/post-quantum#what-a-full-node-verifies)
 - **zkSYS.** An Edgechain executes application transactions and publishes batch data to Core. In the direct settlement design, a contract on NEVM verifies the proof for that batch. [zkSYS architecture](https://docs.syscoin.org/docs/architecture/zksys) · [Genesis quickstart](https://docs.syscoin.org/docs/reference/zksys#start-on-zksys-genesis)
-- **Spending keys.** A [native Core payment](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) can require a hash-based signature under the upgrade rules. The zkSYS Frame account design replaces the exposed key after authorization. [Account policies and the earlier Pali experiment](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization)
+- **Spending keys.** A [native Core payment](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) can require a hash-based signature under the upgrade rules. The zkSYS Frame account design replaces the exposed key after authorization. [Account validation and key rotation](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization)
 - **Bitcoin bridge.** The proposed bridge uses Syscoin block references recorded in Bitcoin coinbases to detect conflicting histories during a withdrawal. [Bitcoin bridge research](https://docs.syscoin.org/docs/architecture/bitcoin-bridge)
 
-## Network and release status
+## Network status
 
 [Canonical page](https://docs.syscoin.org/docs/intro/status)
 
-Syscoin Core and NEVM run on mainnet and on the Tanenbaum testnet. zkSYS Genesis is a separate public testnet. The published Genesis trace uses an earlier route through Gateway. The [direct settlement design](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) verifies the application batch on NEVM itself.
+Syscoin Core and NEVM share one settlement history. Check the network, contract addresses and verifier before relying on a batch.
 
 ### Mainnet and testnets
 
@@ -292,18 +321,15 @@ Syscoin Core and NEVM run on mainnet and on the Tanenbaum testnet. zkSYS Genesis
 | **Tanenbaum testnet** | Core testnet and Tanenbaum NEVM on chain ID **5700**. | [Testnet Core setup](https://docs.syscoin.org/docs/dev-resources/sys/testnet) · [Tanenbaum explorer](https://explorer.tanenbaum.io/) |
 | **zkSYS Genesis testnet** | zkSYS application execution on chain ID **57057**. Verify the settlement contract for the batch you are checking. | [Genesis quickstart](https://docs.syscoin.org/docs/reference/zksys#start-on-zksys-genesis) · [Genesis explorer](https://explorer-zk.tanenbaum.io/) |
 
-In the [worked Genesis transaction](https://docs.syscoin.org/docs/reference/zksys#trace-a-public-testnet-transaction), Gateway batch **9,448** settled on Tanenbaum NEVM with a mock proof. Check the verifier and proof format for the specific batch you are inspecting.
-
 ### Development and research
 
 | Work | Status |
 | --- | --- |
-| [Core spending](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) | **Integration.** The preparation rules enable opt-in hash-based payment policies. Check preparation on the target network separately from ChainLock activation. |
-| [Post-quantum ChainLocks](https://docs.syscoin.org/docs/architecture/post-quantum) | **Regtest.** Core verifies hash-based Sentry votes directly. Mainnet uses BLS ChainLocks, and the mainnet activation height for post-quantum ChainLocks is unset. |
-| [NEVM data availability lookup](https://docs.syscoin.org/docs/reference/zksys#check-nevm-registration) | **Released.** Contracts query recent data registrations through the NEVM precompile at `0x63`. An index update in development improves handling of repeat registrations and reads during head changes. [NEVM index design](https://github.com/syscoin/go-ethereum/blob/1c046ba92f8ea95be024a790e9444b80ccbf019a/docs/syscoin-data-hash-index-upgrade.md) |
-| [Direct zkSYS settlement](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) | **Integration.** A verifier on NEVM checks a GKR/WHIR proof for the application batch itself. The recorded Genesis example above follows the earlier Gateway route. |
+| [Core spending](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) | **Integration.** Check which spending policies Core enforces on your network. P2MR preparation, SHRINCS payment activation and post-quantum ChainLocks have separate requirements. |
+| [Post-quantum ChainLocks](https://docs.syscoin.org/docs/architecture/post-quantum) | **Regtest.** Core verifies hash-based Sentry votes directly. No activation height is set for mainnet. |
+| [NEVM data availability lookup](https://docs.syscoin.org/docs/reference/zksys#check-nevm-registration) | **Released.** Contracts query recent data registrations through the NEVM precompile at `0x63`. Check the Core publication separately for its block and ChainLock coverage. |
+| [Direct zkSYS settlement](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) | **Integration.** A contract on NEVM checks the GKR/WHIR proof against the expected application batch. Verify the contract, proof type and verification key used by the deployment. |
 | [Frame accounts](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization) | **Integration on zkSYS, planned for NEVM.** The native zkSYS account policy uses SHRINCS and replaces its key commitment on authorization. Check the account’s actual validation and recovery rules. |
-| [zkSYS validity proofs](https://docs.syscoin.org/docs/architecture/zksys#why-there-are-two-proof-stages) | **Deployment dependent.** The zkSYS stack supports real batch proofs. Check the settlement verifier, verification key, and proof type on the deployment you use. |
 | [zkSYS issuance and gas credit](https://docs.syscoin.org/docs/architecture/zksys#sys-collateral-issuance-and-gas) | **Reference design.** Eligible SYS stake or Sentry collateral sets reward weight. The separate zkSYS token can fund eligible fees through the Gas Tank where the contracts are deployed and configured. |
 | [Bitcoin withdrawals](https://docs.syscoin.org/docs/architecture/bitcoin-bridge#from-detection-to-enforcement-on-bitcoin) | **Research.** The proposed bridge uses a conflicting Syscoin history referenced in a Bitcoin coinbase to challenge a withdrawal. Witness encryption is a separate research direction. |
 

@@ -1,10 +1,10 @@
 ---
-title: Network and release status
+title: Network status
 sidebar_position: 2
 description: Mainnet and testnet settings for Syscoin Core, NEVM, and zkSYS, with upgrade and research status.
 ---
 
-Syscoin Core and NEVM run on mainnet and on the Tanenbaum testnet. zkSYS Genesis is a separate public testnet. The published Genesis trace uses an earlier route through Gateway. The [direct settlement design](../architecture/zksys.mdx#follow-an-application-transaction) verifies the application batch on NEVM itself.
+Syscoin Core and NEVM share one settlement history. Check the network, contract addresses and verifier before relying on a batch.
 
 ## Mainnet and testnets {#released-networks-and-public-records}
 
@@ -15,18 +15,15 @@ Syscoin Core and NEVM run on mainnet and on the Tanenbaum testnet. zkSYS Genesis
 | **Tanenbaum testnet** | Core testnet and Tanenbaum NEVM on chain ID **5700**. | [Testnet Core setup](../dev-resources/sys/testnet.mdx) · [Tanenbaum explorer](https://explorer.tanenbaum.io/) |
 | **zkSYS Genesis testnet** | zkSYS application execution on chain ID **57057**. Verify the settlement contract for the batch you are checking. | [Genesis quickstart](../reference/zksys.mdx#start-on-zksys-genesis) · [Genesis explorer](https://explorer-zk.tanenbaum.io/) |
 
-In the [worked Genesis transaction](../reference/zksys.mdx#trace-a-public-testnet-transaction), Gateway batch **9,448** settled on Tanenbaum NEVM with a mock proof. Check the verifier and proof format for the specific batch you are inspecting.
-
 ## Development and research {#candidate-rules-design-targets-and-research}
 
 | Work | Status |
 | --- | --- |
-| [Core spending](../architecture/post-quantum.mdx#native-spending) | **Integration.** The preparation rules enable opt-in hash-based payment policies. Check preparation on the target network separately from ChainLock activation. |
-| [Post-quantum ChainLocks](../architecture/post-quantum.mdx) | **Regtest.** Core verifies hash-based Sentry votes directly. Mainnet uses BLS ChainLocks, and the mainnet activation height for post-quantum ChainLocks is unset. |
-| [NEVM data availability lookup](../reference/zksys.mdx#check-nevm-registration) | **Released.** Contracts query recent data registrations through the NEVM precompile at `0x63`. An index update in development improves handling of repeat registrations and reads during head changes. [NEVM index design](https://github.com/syscoin/go-ethereum/blob/1c046ba92f8ea95be024a790e9444b80ccbf019a/docs/syscoin-data-hash-index-upgrade.md) |
-| [Direct zkSYS settlement](../architecture/zksys.mdx#follow-an-application-transaction) | **Integration.** A verifier on NEVM checks a GKR/WHIR proof for the application batch itself. The recorded Genesis example above follows the earlier Gateway route. |
+| [Core spending](../architecture/post-quantum.mdx#native-spending) | **Integration.** Check which spending policies Core enforces on your network. P2MR preparation, SHRINCS payment activation and post-quantum ChainLocks have separate requirements. |
+| [Post-quantum ChainLocks](../architecture/post-quantum.mdx) | **Regtest.** Core verifies hash-based Sentry votes directly. No activation height is set for mainnet. |
+| [NEVM data availability lookup](../reference/zksys.mdx#check-nevm-registration) | **Released.** Contracts query recent data registrations through the NEVM precompile at `0x63`. Check the Core publication separately for its block and ChainLock coverage. |
+| [Direct zkSYS settlement](../architecture/zksys.mdx#follow-an-application-transaction) | **Integration.** A contract on NEVM checks the GKR/WHIR proof against the expected application batch. Verify the contract, proof type and verification key used by the deployment. |
 | [Frame accounts](../architecture/zksys.mdx#wallets-and-post-quantum-account-authorization) | **Integration on zkSYS, planned for NEVM.** The native zkSYS account policy uses SHRINCS and replaces its key commitment on authorization. Check the account’s actual validation and recovery rules. |
-| [zkSYS validity proofs](../architecture/zksys.mdx#why-there-are-two-proof-stages) | **Deployment dependent.** The zkSYS stack supports real batch proofs. Check the settlement verifier, verification key, and proof type on the deployment you use. |
 | [zkSYS issuance and gas credit](../architecture/zksys.mdx#sys-collateral-issuance-and-gas) | **Reference design.** Eligible SYS stake or Sentry collateral sets reward weight. The separate zkSYS token can fund eligible fees through the Gas Tank where the contracts are deployed and configured. |
 | [Bitcoin withdrawals](../architecture/bitcoin-bridge.mdx#from-detection-to-enforcement-on-bitcoin) | **Research.** The proposed bridge uses a conflicting Syscoin history referenced in a Bitcoin coinbase to challenge a withdrawal. Witness encryption is a separate research direction. |
 

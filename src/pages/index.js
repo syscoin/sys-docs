@@ -22,7 +22,7 @@ const guides = [
   },
   {
     title: 'Try zkSYS Genesis',
-    description: 'Get test gas, check your receipt and trace a recorded testnet payment.',
+    description: 'Get test gas, read a transaction receipt and check settlement on NEVM.',
     href: '/docs/reference/zksys#start-on-zksys-genesis',
   },
 ];
@@ -40,7 +40,7 @@ export default function Home() {
               <Link className={`${styles.action} ${styles.primary}`} to="/docs/architecture/overview">See the architecture</Link>
               <Link className={styles.action} to="/docs/reference/overview">Developer reference</Link>
             </div>
-            <p className={styles.status}>zkSYS Genesis is a public testnet. <Link to="/docs/intro/status">Network and release status</Link></p>
+            <p className={styles.status}>zkSYS Genesis is a public testnet. <Link to="/docs/intro/status">Network status</Link></p>
           </div>
           <figure className={styles.map} aria-label="How Bitcoin mining, Syscoin Core, and NEVM relate">
             <div className={styles.mining}>

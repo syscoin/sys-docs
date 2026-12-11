@@ -1,5 +1,7 @@
 # Rollups on Syscoin
 
-In the zkSYS design, an Edgechain executes transactions and publishes its batch data on Syscoin Core. Gateway carries the ordered blob references and settles Edgechain batches under its configured proof and finality rules. Gateway’s own batches settle on NEVM. The blob data lets another operator recover the publication, while the deployed verifier determines which execution claims settlement enforces. [zkSYS settlement](../../architecture/zksys.mdx) · [Data publication and recovery](../../architecture/data-availability.mdx)
+In the zkSYS design, a rollup executes a batch of transactions and publishes the data on Syscoin Core. It settles directly on NEVM.
+
+NEVM contracts check that Core registered the blobs for this batch and that the validity proof covers the same batch and its claimed result. This lets NEVM verify the result without running every transaction again. [zkSYS settlement](../../architecture/zksys.mdx) · [Data publication and recovery](../../architecture/data-availability.mdx)
 
 Rollux uses the OP Stack and runs as a separate network in the Syscoin ecosystem. [Rollux network](../../tech/rollux.mdx)
