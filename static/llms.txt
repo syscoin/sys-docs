@@ -1,6 +1,8 @@
 # Syscoin developer and agent reference
 
-> Public RPC endpoints, UTXO transaction tools, and release status for Syscoin Core, NEVM and zkSYS Genesis.
+> Public RPC endpoints, UTXO transaction tools, and release status for Syscoin Core, NEVM and zkSYS.
+
+Check [deployment status](https://docs.syscoin.org/docs/intro/status) before interpreting a receipt. [Direct zkSYS settlement](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) verifies the application batch on NEVM. The older Genesis trace used Gateway and a mock proof. Check [native spend authorization](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending), the batch verifier and [ChainLock coverage](https://docs.syscoin.org/docs/architecture/post-quantum#what-a-full-node-verifies) separately.
 
 ## Commands and references
 
@@ -46,7 +48,8 @@ syscoin-cli getblockheader "$tip"
 | Deploy a Solidity contract on Tanenbaum | [Foundry](https://docs.syscoin.org/docs/dev-resources/nevm/foundry) · [Hardhat](https://docs.syscoin.org/docs/dev-resources/nevm/hardhat) |
 | Check an unconfirmed Syscoin Platform Token payment | [Z-DAG status codes](https://docs.syscoin.org/docs/dev-resources/sys/z-dag) · [Local Core commands](https://docs.syscoin.org/docs/reference/core#z-dag-status) |
 | Retrieve a blob and verify its BLAKE2s digest | [Read and hash a Core blob](https://docs.syscoin.org/docs/reference/zksys#read-a-core-blob) |
-| Follow an Edgechain payment to settlement | [Genesis, Gateway and NEVM transaction trace](https://docs.syscoin.org/docs/reference/zksys#trace-a-public-testnet-transaction) |
+| Verify direct settlement | [Match a zkSYS proof to the expected batch on NEVM](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) |
+| Reproduce the earlier Genesis route | [Genesis, Gateway and NEVM testnet records](https://docs.syscoin.org/docs/reference/zksys#trace-a-public-testnet-transaction) |
 | Check which features are live on the selected network | [Network status](https://docs.syscoin.org/docs/intro/status) · [Protocol glossary](https://docs.syscoin.org/docs/reference/glossary) · [Research and specifications](https://docs.syscoin.org/docs/reference/research) |
 | Inspect a funding proposal, vote, or treasury payment | [Governance commands](https://docs.syscoin.org/docs/guides/governance#inspect-proposals-and-the-schedule) · [Dynamic budget and payout example](https://docs.syscoin.org/docs/governance/dynamic-governance) |
 
@@ -78,7 +81,7 @@ curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data '[
 
 ### Public Genesis testnet
 
-The application executes on Genesis. Its Edgechain batch settles on Gateway, and Gateway’s own batch settles on Tanenbaum NEVM. Each chain has its own block heights, transaction hashes and explorer. [Published network settings](https://syscoin.org/news/zksys-genesis-public-testnet-is-live)
+The Genesis records below use the earlier route. The application ran on Genesis, its batch settled on Gateway and the enclosing Gateway batch settled on Tanenbaum NEVM. Each chain has its own block heights, transaction hashes and explorer. For the [direct settlement design](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction), match the application batch to the NEVM verifier directly. [Published Genesis settings](https://syscoin.org/news/zksys-genesis-public-testnet-is-live)
 
 | Test network and role | Chain ID | RPC | Public explorer |
 | --- | --- | --- | --- |
@@ -263,22 +266,22 @@ Syscoin is a Bitcoin-merge-mined blockchain. **Syscoin Core** processes SYS and 
 
 ### Mission
 
-An open source community dedicated to scaling Bitcoin, especially its proof-of-work security, to meet global needs and emerging use-cases, while sticking as close as possible to Bitcoin's original ideals.
+People can share a budget, trade or delegate work to software without putting one participant in charge of the record. Syscoin uses work from Bitcoin miners and lets each node check the rules for itself. Applications can handle many transactions together and submit a proof of the result.
 
 [Syscoin governance](https://docs.syscoin.org/docs/governance/overview) · [Humans, AI, and shared resources](https://docs.syscoin.org/docs/intro/human-and-ai)
 
 ### Current Research & Development
 
 - **Post-quantum ChainLocks.** SLH-DSA authenticates Sentry operators, and WOTS+ keys sign scheduled ChainLock votes. [Certificate verification](https://docs.syscoin.org/docs/architecture/post-quantum#what-a-full-node-verifies)
-- **zkSYS.** An Edgechain executes application transactions and publishes batch data to Core. Gateway settles Edgechain batches and submits its own batches to NEVM. [zkSYS architecture](https://docs.syscoin.org/docs/architecture/zksys) · [Genesis quickstart](https://docs.syscoin.org/docs/reference/zksys#start-on-zksys-genesis)
-- **Post-quantum smart accounts.** An experimental SLH-DSA module authorizes operations for compatible zkSYS smart accounts. [Pali and zkSYS account signing](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization)
+- **zkSYS.** An Edgechain executes application transactions and publishes batch data to Core. In the direct settlement design, a contract on NEVM verifies the proof for that batch. [zkSYS architecture](https://docs.syscoin.org/docs/architecture/zksys) · [Genesis quickstart](https://docs.syscoin.org/docs/reference/zksys#start-on-zksys-genesis)
+- **Spending keys.** A [native Core payment](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) can require a hash-based signature under the upgrade rules. The zkSYS Frame account design replaces the exposed key after authorization. [Account policies and the earlier Pali experiment](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization)
 - **Bitcoin bridge.** The proposed bridge uses Syscoin block references recorded in Bitcoin coinbases to detect conflicting histories during a withdrawal. [Bitcoin bridge research](https://docs.syscoin.org/docs/architecture/bitcoin-bridge)
 
 ## Network and release status
 
 [Canonical page](https://docs.syscoin.org/docs/intro/status)
 
-Syscoin Core and NEVM run on mainnet and on the Tanenbaum testnet. zkSYS Genesis is a separate public testnet that settles through Gateway on Tanenbaum NEVM.
+Syscoin Core and NEVM run on mainnet and on the Tanenbaum testnet. zkSYS Genesis is a separate public testnet. The published Genesis trace uses an earlier route through Gateway. The [direct settlement design](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) verifies the application batch on NEVM itself.
 
 ### Mainnet and testnets
 
@@ -287,7 +290,7 @@ Syscoin Core and NEVM run on mainnet and on the Tanenbaum testnet. zkSYS Genesis
 | **Syscoin Core mainnet** | SYS and UTXO assets, Bitcoin merge mining, BLS ChainLocks, and Proof of Data Availability (PoDA). | [Core releases](https://github.com/syscoin/syscoin/releases) · [Core RPC](https://docs.syscoin.org/docs/reference/core) · [Mainnet Blockbook](https://blockbook.syscoin.org/) |
 | **Syscoin NEVM mainnet** | Ethereum-compatible contracts on chain ID **57**. Ordinary accounts use secp256k1 signatures. | [NEVM RPC and wallet settings](https://docs.syscoin.org/docs/reference/nevm#endpoints-and-wallet-settings) · [Mainnet explorer](https://explorer.syscoin.org/) |
 | **Tanenbaum testnet** | Core testnet and Tanenbaum NEVM on chain ID **5700**. | [Testnet Core setup](https://docs.syscoin.org/docs/dev-resources/sys/testnet) · [Tanenbaum explorer](https://explorer.tanenbaum.io/) |
-| **zkSYS Genesis testnet** | zkSYS application execution on chain ID **57057**. Edgechain batches settle on Gateway. Gateway batches settle on Tanenbaum NEVM. | [Genesis quickstart](https://docs.syscoin.org/docs/reference/zksys#start-on-zksys-genesis) · [Genesis explorer](https://explorer-zk.tanenbaum.io/) |
+| **zkSYS Genesis testnet** | zkSYS application execution on chain ID **57057**. Verify the settlement contract for the batch you are checking. | [Genesis quickstart](https://docs.syscoin.org/docs/reference/zksys#start-on-zksys-genesis) · [Genesis explorer](https://explorer-zk.tanenbaum.io/) |
 
 In the [worked Genesis transaction](https://docs.syscoin.org/docs/reference/zksys#trace-a-public-testnet-transaction), Gateway batch **9,448** settled on Tanenbaum NEVM with a mock proof. Check the verifier and proof format for the specific batch you are inspecting.
 
@@ -295,8 +298,11 @@ In the [worked Genesis transaction](https://docs.syscoin.org/docs/reference/zksy
 
 | Work | Status |
 | --- | --- |
+| [Core spending](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) | **Integration.** The preparation rules enable opt-in hash-based payment policies. Check preparation on the target network separately from ChainLock activation. |
 | [Post-quantum ChainLocks](https://docs.syscoin.org/docs/architecture/post-quantum) | **Regtest.** Core verifies hash-based Sentry votes directly. Mainnet uses BLS ChainLocks, and the mainnet activation height for post-quantum ChainLocks is unset. |
 | [NEVM data availability lookup](https://docs.syscoin.org/docs/reference/zksys#check-nevm-registration) | **Released.** Contracts query recent data registrations through the NEVM precompile at `0x63`. An index update in development improves handling of repeat registrations and reads during head changes. [NEVM index design](https://github.com/syscoin/go-ethereum/blob/1c046ba92f8ea95be024a790e9444b80ccbf019a/docs/syscoin-data-hash-index-upgrade.md) |
+| [Direct zkSYS settlement](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) | **Integration.** A verifier on NEVM checks a GKR/WHIR proof for the application batch itself. The recorded Genesis example above follows the earlier Gateway route. |
+| [Frame accounts](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization) | **Integration on zkSYS, planned for NEVM.** The native zkSYS account policy uses SHRINCS and replaces its key commitment on authorization. Check the account’s actual validation and recovery rules. |
 | [zkSYS validity proofs](https://docs.syscoin.org/docs/architecture/zksys#why-there-are-two-proof-stages) | **Deployment dependent.** The zkSYS stack supports real batch proofs. Check the settlement verifier, verification key, and proof type on the deployment you use. |
 | [zkSYS issuance and gas credit](https://docs.syscoin.org/docs/architecture/zksys#sys-collateral-issuance-and-gas) | **Reference design.** Eligible SYS stake or Sentry collateral sets reward weight. The separate zkSYS token can fund eligible fees through the Gas Tank where the contracts are deployed and configured. |
 | [Bitcoin withdrawals](https://docs.syscoin.org/docs/architecture/bitcoin-bridge#from-detection-to-enforcement-on-bitcoin) | **Research.** The proposed bridge uses a conflicting Syscoin history referenced in a Bitcoin coinbase to challenge a withdrawal. Witness encryption is a separate research direction. |

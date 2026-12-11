@@ -73,7 +73,7 @@
   border-bottom: 1px solid var(--connector);
 }
 
-.batch-stage:first-child::after, .batch-gateway::before, .batch-arrow {
+.batch-stage:first-child::after, .batch-join::before, .batch-arrow {
   position: absolute;
   left: calc(50% - .5px);
   height: .7rem;
@@ -82,9 +82,9 @@
 }
 
 .batch-stage:first-child::after { top: 100%; }
-.batch-gateway::before { bottom: 100%; }
+.batch-join::before { bottom: 100%; }
 
-.batch-branch::before, .batch-gateway::after, .batch-arrow::after {
+.batch-branch::before, .batch-join::after, .batch-arrow::after {
   position: absolute;
   bottom: calc(100% + 2px);
   left: calc(50% - .22rem);
@@ -113,4 +113,38 @@
   .batch-stage, .batch-branch { padding: .6rem; }
   .batch-path strong { font-size: 1rem; }
   .batch-path p, .batch-path figcaption { font-size: .83rem; }
+}
+
+.batch-path .proof-choice {
+  min-inline-size: 0;
+  margin: 0;
+  padding-top: 2.45rem;
+}
+.proof-choice legend {
+  position: absolute;
+  top: .65rem;
+  padding: 0;
+  font: 600 1rem/1.2 var(--ifm-heading-font-family);
+}
+.proof-choice label {
+  display: flex;
+  gap: .45rem;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: .94rem;
+  cursor: pointer;
+}
+.proof-choice input {
+  margin: 0;
+  accent-color: var(--sys-accent);
+}
+.proof-choice label:has(:checked) { font-weight: 600; color: var(--sys-accent); }
+.proof-mismatch,
+.batch-path:has(.proof-choice input[value="25"]:checked) .proof-match { display: none; }
+.batch-path:has(.proof-choice input[value="25"]:checked) .proof-mismatch { display: block; }
+.batch-path:has(.proof-choice input[value="25"]:checked) .batch-join {
+  border-inline-start-color: #df7950;
+}
+@media (max-width: 410px) {
+  .batch-path .proof-choice { padding-top: 3.4rem; }
 }

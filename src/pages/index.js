@@ -22,7 +22,7 @@ const guides = [
   },
   {
     title: 'Try zkSYS Genesis',
-    description: 'Get test gas and follow a transaction from Genesis through Gateway to NEVM.',
+    description: 'Get test gas, check your receipt and trace a recorded testnet payment.',
     href: '/docs/reference/zksys#start-on-zksys-genesis',
   },
 ];

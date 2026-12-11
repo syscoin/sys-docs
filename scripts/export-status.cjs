@@ -51,7 +51,13 @@ function renderPage({route, before}) {
 
 const output = [
   '# Syscoin developer and agent reference',
-  '> Public RPC endpoints, UTXO transaction tools, and release status for Syscoin Core, NEVM and zkSYS Genesis.',
+  '> Public RPC endpoints, UTXO transaction tools, and release status for Syscoin Core, NEVM and zkSYS.',
+  [
+    `Check [deployment status](${new URL('docs/intro/status', site)}) before interpreting a receipt.`,
+    `[Direct zkSYS settlement](${new URL('docs/architecture/zksys#follow-an-application-transaction', site)}) verifies the application batch on NEVM.`,
+    'The older Genesis trace used Gateway and a mock proof.',
+    `Check [native spend authorization](${new URL('docs/architecture/post-quantum#native-spending', site)}), the batch verifier and [ChainLock coverage](${new URL('docs/architecture/post-quantum#what-a-full-node-verifies', site)}) separately.`,
+  ].join(' '),
   ...pages.map(renderPage),
 ].join('\n\n') + '\n';
 writeFileSync(path.join(root, 'static/llms.txt'), output);

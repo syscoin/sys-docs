@@ -27,7 +27,7 @@ curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data '[
 
 ## Public Genesis testnet
 
-The application executes on Genesis. Its Edgechain batch settles on Gateway, and Gateway’s own batch settles on Tanenbaum NEVM. Each chain has its own block heights, transaction hashes and explorer. [Published network settings](https://syscoin.org/news/zksys-genesis-public-testnet-is-live)
+The Genesis records below use the earlier route. The application ran on Genesis, its batch settled on Gateway and the enclosing Gateway batch settled on Tanenbaum NEVM. Each chain has its own block heights, transaction hashes and explorer. For the [direct settlement design](../architecture/zksys.mdx#follow-an-application-transaction), match the application batch to the NEVM verifier directly. [Published Genesis settings](https://syscoin.org/news/zksys-genesis-public-testnet-is-live)
 
 | Test network and role | Chain ID | RPC | Public explorer |
 | --- | --- | --- | --- |

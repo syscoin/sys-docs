@@ -7,24 +7,39 @@ sidebar_position: 3
 
 import {BlobRetentionFigure} from '@site/src/components/ProtocolFigures';
 
-Syscoin’s Proof of Data Availability (PoDA) lets applications publish blobs on Core. A publication transaction commits to the blob’s digest. Core validates and relays the full bytes for recent publications. With zkSYS, the Edgechain sends full blobs to Core and sends their ordered digests to Gateway for settlement. The zkSYS code calls this “Bitcoin DA” because Core is merge-mined. The blob bytes are published on Syscoin. [Core release notes](https://github.com/syscoin/syscoin/releases/tag/v5.1.0) · [zkSYS batcher](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/node/bin/src/batcher/mod.rs#L578-L605)
+Syscoin’s Proof of Data Availability (PoDA) lets applications publish blobs on Core. A publication transaction commits to the blob’s digest. Core validates and relays the full bytes for recent publications. The zkSYS code calls this “Bitcoin DA” because Core is merge-mined. The blob bytes are published on Syscoin. [Core release notes](https://github.com/syscoin/syscoin/releases/tag/v5.1.0) · [v0.24.4 publication code](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/node/bin/src/batcher/mod.rs#L578-L605)
 
-```mermaid
-flowchart TB
-    accTitle: How an Edgechain batch publishes data and references
-    accDescr: The batcher sends the full blobs to Core and their ordered digests to Gateway. Gateway checks availability before admission and the configured publication policy before commit. An independent reader fetches the blobs and checks their hashes.
-    Batch["Edgechain batcher"]
-    Batch -->|Full blobs| Core["Syscoin Core"]
-    Batch -->|Ordered digests| Gateway["Gateway"]
-    Core -.->|Publication checks| Gateway
-    Core -->|Blob bytes| Reader["Reader checks hashes"]
-```
+In the [direct zkSYS design](./zksys.mdx#follow-an-application-transaction), an Edgechain publishes the full blobs on Core. Its batch settles directly on NEVM, Syscoin’s L1 smart contract layer. The batch commitment binds the blob IDs **in order**. Swapping two distinct IDs changes the commitment even when each blob matches its own ID. Check [network and release status](../intro/status.mdx) for the route and verifier used by a particular deployment.
 
-Gateway checks availability before admission and checks canonical publication under the configured confirmation or finality policy before commit. Archives can serve retained blobs to readers after Core’s serving window closes. [Availability and finality checks](#availability-inclusion-and-finality)
+<figure className="batch-path" aria-label="One batch, two checks">
+  <div className="batch-stage">
+    <strong>One batch, three blobs</strong>
+    <p>The encoder computes an identifier for each blob, in order.</p>
+  </div>
+  <div className="batch-branches">
+    <div className="batch-branch">
+      <strong>Core</strong>
+      <p>Publishes the full bytes of blobs A, B and C.</p>
+    </div>
+    <div className="batch-branch">
+      <strong>NEVM</strong>
+      <p>Checks the proof against a commitment to IDs A, B and C.</p>
+    </div>
+  </div>
+  <div className="batch-stage batch-join">
+    <strong>Check the order</strong>
+    <p>Fetch each blob and hash it. Reversing B and C changes the commitment even if every individual hash is correct.</p>
+  </div>
+  <figcaption>The ordered list contains 3 × 32 bytes. A reader still needs the full blobs to reconstruct the data.</figcaption>
+</figure>
 
-## How much crosses Gateway?
+A reader can check a publication against the canonical Core block and the required confirmation or ChainLock policy. Once Core’s serving window closes, the reader needs a retained copy to verify the bytes again. [Availability and finality checks](#availability-inclusion-and-finality)
 
-A **5 MiB** Edge batch illustrates what changes for the aggregator. Core receives **5,242,911 bytes**, including the 31-byte length prefix, split across three blobs. In the earlier full-data design, Gateway would have carried the Edge payload in a **5,243,040-byte relay message**. The v0.24.4 Edge commit supplies three ordered BLAKE2s digests totaling **96 bytes**. Gateway adds the batch context and forwards a **288-byte relay message**. Core still propagates the payload, and readers still need it for replay. [Earlier full-data relay](https://github.com/syscoin/zksync-os-server/blob/570e2d0fe0f062671176970e8309c87fe0a0145b/node/bin/src/batcher/seal_criteria.rs#L13-L35) · [Current blob encoder](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L366-L397) · [Current relay encoder](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/scripts/patches/era-contracts-syscoin.patch#L2064-L2081)
+For **5 MiB** of application data, the v0.24.4 encoder adds a 31-byte length prefix and splits **5,242,911 bytes** across three blobs. Their ordered IDs take **96 bytes**. That counts only the three 32-byte digests. Batch context, transaction framing and proof data add separate costs. [Blob encoding](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L366-L397)
+
+## Historical Gateway relay sizes {#how-much-crosses-gateway}
+
+The earlier architecture settled Edgechain batches on Gateway and then settled Gateway batches on NEVM. For the same 5 MiB input, the full-data encoder would have produced a **5,243,040-byte relay message**. In v0.24.4, Gateway added 192 bytes of context to the 96 bytes of IDs and forwarded a **288-byte relay message**. Direct NEVM settlement skips this relay. [Earlier full-data relay](https://github.com/syscoin/zksync-os-server/blob/570e2d0fe0f062671176970e8309c87fe0a0145b/node/bin/src/batcher/seal_criteria.rs#L13-L35) · [v0.24.4 blob encoder](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L366-L397) · [v0.24.4 relay encoder](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/scripts/patches/era-contracts-syscoin.patch#L2064-L2081)
 
 | Edge public data | Core blobs in v0.24.4 | Edge commit DA field, earlier → compact | Gateway relay message, earlier → compact |
 | --- | ---: | ---: | ---: |
@@ -34,15 +49,15 @@ A **5 MiB** Edge batch illustrates what changes for the aggregator. Core receive
 | 5 MiB | 3 | 5,243,138 → 96 B | 5,243,040 → 288 B |
 | 64 MiB minus 31 B (encoder limit) | 32 | 67,110,947 → 1,024 B | 67,109,024 → 1,216 B |
 
-These are byte counts from the two encoders for the same application input. The earlier Edge commit field included the payload and per-blob headers. Its Gateway relay used a 160-byte ABI header and rounded the payload up to a 32-byte boundary. The compact Edge field uses 32 bytes per blob. Its relay adds 192 bytes for the version, chain, batch, commitment, and dynamic-array encoding. The two fields belong to successive hops. Each excludes the surrounding transaction, proof, and other Gateway state changes. [Earlier commit field](https://github.com/syscoin/zksync-os-server/blob/570e2d0fe0f062671176970e8309c87fe0a0145b/lib/batch_types/src/batch_info.rs#L349-L384) · [Current commit field](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L580-L595) · [Current relay message layout](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L92-L141)
+These are byte counts from the two encoders for the same application input. The earlier Edge commit field included the payload and per-blob headers. Its Gateway relay used a 160-byte ABI header and rounded the payload up to a 32-byte boundary. The compact Edge field uses 32 bytes per blob. Its relay adds 192 bytes for the version, chain, batch, commitment, and dynamic-array encoding. The two fields belong to successive hops. Each excludes the surrounding transaction, proof, and other Gateway state changes. [Earlier commit field](https://github.com/syscoin/zksync-os-server/blob/570e2d0fe0f062671176970e8309c87fe0a0145b/lib/batch_types/src/batch_info.rs#L349-L384) · [v0.24.4 commit field](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L580-L595) · [v0.24.4 relay message layout](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L92-L141)
 
-At the upper encoding bound, the Gateway relay message shrinks from 67,109,024 to 1,216 bytes, a ratio of about **55,188 to 1**. The host and proving guest enforce the 31-byte prefix, which is why exactly 2 MiB of application data already needs two digests. Gateway also caps all forwarded references in one batch at 32. These counts apply to the Gateway relay. Core still carries the full payload. [Gateway limits](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L17-L27) · [Capacity and settlement tradeoffs](./design-tradeoffs.mdx#what-scales-when-a-community-adds-an-application)
+At the upper encoding bound, the Gateway relay message shrinks from 67,109,024 to 1,216 bytes, a ratio of about **55,188 to 1**. The host and proving guest enforce the 31-byte prefix, which is why exactly 2 MiB of application data already needs two digests. Gateway also capped all forwarded references in one batch at 32. These counts apply to the Gateway relay. Core still carries the full payload. [Gateway limits](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L17-L27) · [Capacity and settlement tradeoffs](./design-tradeoffs.mdx#what-scales-when-a-community-adds-an-application)
 
 ## Why BLAKE2s fits the prover
 
-Edge proofs must bind execution to the batch bytes that readers can retrieve. In Syscoin’s V8 proving guest, the batch program computes standard **BLAKE2s-256** over each chunk of the length-prefixed batch. The full payload takes this hash path. Airbender’s proving library can delegate its BLAKE2s round work to a specialized circuit. An ordinary Core node or archive reader can verify the identical 32-byte digest with a conventional BLAKE2s implementation. [Guest commitment calculation](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/scripts/patches/zksync-os-syscoin-v0.4.0.patch#L271-L289) · [Proving and ordinary implementations](https://github.com/matter-labs/airbender-platform/blob/a350ee3e08bef4cbe2b7bc968966bee45bc98a17/crates/airbender-crypto/src/blake2s/mod.rs#L1-L33) · [Delegated round processing](https://github.com/matter-labs/airbender-platform/blob/a350ee3e08bef4cbe2b7bc968966bee45bc98a17/crates/airbender-crypto/src/blake2s/delegated_extended.rs#L37-L83)
+Edge proofs must bind execution to the batch bytes that readers can retrieve. In the v0.24.4 V8 proving guest, the batch program computes standard **BLAKE2s-256** over each chunk of the length-prefixed batch. The full payload takes this hash path. Airbender’s proving library can delegate its BLAKE2s round work to a specialized circuit. An ordinary Core node or archive reader can verify the identical 32-byte digest with a conventional BLAKE2s implementation. [Guest commitment calculation](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/scripts/patches/zksync-os-syscoin-v0.4.0.patch#L271-L289) · [Proving and ordinary implementations](https://github.com/matter-labs/airbender-platform/blob/a350ee3e08bef4cbe2b7bc968966bee45bc98a17/crates/airbender-crypto/src/blake2s/mod.rs#L1-L33) · [Delegated round processing](https://github.com/matter-labs/airbender-platform/blob/a350ee3e08bef4cbe2b7bc968966bee45bc98a17/crates/airbender-crypto/src/blake2s/delegated_extended.rs#L37-L83)
 
-The guest then applies **Keccak-256** to the ordered list of blob digests. For the 5 MiB example, this outer hash processes 96 bytes. Gateway binds the references to their chain and batch and hashes them into its ordered root. The SNARK wrapper verifies aggregated execution proof work at settlement and brings its own assumptions. This division places the prover-friendly hash on the largest input while preserving the commitment format expected by the settlement contracts. [Edge commitment](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L580-L592) · [Gateway reference binding](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L49-L71) · [Settlement wrapper](./zksys.mdx#why-there-are-two-proof-stages)
+The guest then applies **Keccak-256** to the ordered list of blob digests. For the 5 MiB example, this outer hash processes 96 bytes. The largest input goes through the prover-friendly hash. The earlier Gateway design also bound the references to their chain and batch and hashed them into its ordered root. Its real-proof configuration used a SNARK wrapper with separate cryptographic assumptions. [Edge commitment](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L580-L592) · [Gateway reference binding](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L49-L71) · [Settlement and verifier checks](./zksys.mdx#follow-an-application-transaction)
 
 The zkSYS team reported these commitment costs for the same nine-blob workload, estimated at roughly 1.1 MiB. The counts cover RISC-V guest work to build the commitment. The full proof also covers application execution, delegated circuits, aggregation, and wrapping. The report does not include the input fixture or benchmark runner. [Original cycle counts](https://x.com/realSidhuJag/status/2043835947029316074) · [Testnet report](https://syscoin.org/news/zksys-update)
 
@@ -76,7 +91,7 @@ Take a block with 32 publications of 2 MiB each. A peer that already has all 32 
 | NEVM membership | The `0x63` precompile returns the exact 32-byte digest | NEVM recognizes the digest as registered. The rules for expiry depend on the deployment. |
 | Execution validity | A settlement proof accepted by the active verifier for the expected batch | The verifier accepted a particular state transition under its configured proof system. |
 
-Gateway’s DA client checks Core metadata in batches using `getnevmblobdata` with `getdata=false`. It can query a configured PoDA archive for missing entries. The commit path separately checks inclusion and the configured finality policy. On Tanenbaum, the one-confirmation test configuration also permits a narrow fallback for previously registered NEVM digests. Mainnet and ChainLock policies require their own publication evidence. [DA client](https://github.com/syscoin/bitcoin_da_client/blob/1b6f11d3e538120759e062ca0a478973653c1038/src/lib.rs#L757-L820) · [Commit policy](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/node/bin/src/batcher/bitcoin_da_finality_gate.rs#L518-L639) · [Tanenbaum fallback](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/docs/src/guides/bitcoin_da_publication_queue.md#reusing-a-publication-after-metadata-expiry)
+**Earlier Gateway checks (v0.24.4).** Before admitting a commitment, the DA client checked Core metadata in batches using `getnevmblobdata` with `getdata=false`. It could query a configured PoDA archive for missing entries. The commit path separately checked inclusion and the configured finality policy. On Tanenbaum, the one-confirmation test configuration also permitted a narrow fallback for previously registered NEVM digests. Mainnet and ChainLock policies require their own publication evidence. [DA client](https://github.com/syscoin/bitcoin_da_client/blob/1b6f11d3e538120759e062ca0a478973653c1038/src/lib.rs#L757-L820) · [Commit policy](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/node/bin/src/batcher/bitcoin_da_finality_gate.rs#L518-L639) · [Tanenbaum fallback](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/docs/src/guides/bitcoin_da_publication_queue.md#reusing-a-publication-after-metadata-expiry)
 
 ## Retention and replay
 
@@ -106,7 +121,7 @@ Keep the evidence needed for the application’s retention period. Core’s live
 
 | What you need to verify | What to retain |
 | --- | --- |
-| Which batch settled? | The settlement transaction and enough context to check the chain, batch commitment, deployed verifier, and submitted proof. [Settlement stages](./zksys.mdx#why-there-are-two-proof-stages) |
+| Which batch settled? | The settlement transaction and enough context to check the chain, batch commitment, deployed verifier, and submitted proof. [Settlement checks](./zksys.mdx#follow-an-application-transaction) |
 | What data did the batch publish? | The original Core block hash and transaction ID, the ordered digests, and the encoded blobs. Hash each blob, reassemble them in order, and check the batch commitment. [Batch encoding](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L366-L397) · [Ordered commitment](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L580-L591) |
 | Can another operator replay the blocks? | A known prior state and canonical history, plus transaction inputs, block context, protocol version, and any forced preimages from the block replay archive. [Replay archive](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/replay_archive/README.md) |
 

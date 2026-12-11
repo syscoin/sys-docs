@@ -5,52 +5,72 @@ description: How zkSYS scales Syscoin through Edgechain execution, collateral-li
 sidebar_position: 4
 ---
 
-zkSYS runs Ethereum-compatible applications on chains called Edgechains. An Edgechain executes transactions and publishes its batch data to Syscoin Core. **Gateway**, the shared settlement chain, checks a batch’s commitment and proof, then settles its own batches on NEVM. Edgechains can share that path while setting their own execution and fee policies. [zkSYS server](https://github.com/syscoin/zksync-os-server/tree/v0.24.4)
+zkSYS runs Ethereum-compatible applications on chains called Edgechains. An Edgechain executes transactions and publishes its batch data to Syscoin Core. The direct settlement design lets a contract on NEVM check one proof for the batch. Core and NEVM form Syscoin’s base layer. Two applications can run in parallel while their users check both results against the same history.
 
-The Genesis example below uses a test verifier on Tanenbaum NEVM. See [network and release status](../intro/status.mdx) for deployments and [verifier modes](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/docs/src/design/prover_api.md#real-snark-readiness) for the real-proof configuration.
+This page distinguishes the integration design from the earlier Genesis testnet route. See [network and release status](../intro/status.mdx) before choosing an endpoint or verifier.
 
 ## What zkSYS uses from each layer
 
-| Layer | What zkSYS uses it for |
+| Layer | What to check |
 | --- | --- |
-| Core and ChainLocks | Order publications and finalize Core history. |
-| PoDA | Publish the complete encoded batch data. A reader can fetch and hash the blobs. The Edge commit on Gateway carries their ordered identifiers. |
-| Gateway | Accept Edgechain batch commitments and proofs. |
-| NEVM | Settle Gateway batches. |
-| Airbender and the settlement verifier | Prove execution in batches and verify succinct claims about the state changes. |
-| SYS-linked issuance and fees | Allocate a separate reward token using base-asset stake and eligible collateral. Use that token for eligible execution fees through the Gas Tank. |
+| Edgechain | Which transactions ran, in what order, under which rules? |
+| Core data publication | Can you retrieve the encoded batch and match its ordered blob identifiers? |
+| NEVM | Did the intended verifier accept the proof for that exact batch and did the settlement contract execute it? |
+| Core finality | Does a verified ChainLock cover the Core block anchoring that settlement? |
 
 ## Follow an application transaction
 
-```mermaid
-flowchart TB
-    accTitle: Real-proof zkSYS design — follow the bytes, proof and two settlements
-    accDescr: The batcher publishes full blobs to Core and puts their ordered IDs in the Edge commit on Gateway. Gateway checks a DA metadata lookup and the wrapped proof. The Gateway block containing Edge batch execution belongs to a Gateway batch that settles on NEVM.
-    Batch["Seal a batch of zkSYS blocks"] --> Encode["Encode batch data<br/>and derive blob IDs"]
-    Encode -->|Full blobs| Core["Publish on Syscoin Core"]
-    Encode -->|Ordered blob IDs| Gateway["Commit, prove and execute<br/>the Edge batch on Gateway"]
-    Core -.->|DA metadata lookup| Gateway
-    Batch --> Prove["Prove the state change<br/>bound to the DA commitment"]
-    Prove -->|Real wrapped proof| Gateway
-    Core -->|Retrieve and hash| Reader["Reader checks published bytes"]
-    Gateway -->|Gateway blocks| GBatch["Seal a Gateway batch"]
-    GBatch -->|Gateway commitment and proof| NEVM["Settle on Syscoin NEVM"]
-```
+<figure className="batch-path" aria-label="Compare a batch with the proof presented to the verifier">
+  <div className="batch-stage">
+    <strong>Your order is in batch 24</strong>
+    <p>Both proofs below are valid for their own batches. Which one can settle yours?</p>
+  </div>
+  <div className="batch-branches">
+    <div className="batch-branch">
+      <strong>Expected</strong>
+      <p>Commitment to batch 24 and its published data</p>
+    </div>
+    <fieldset className="batch-branch proof-choice">
+      <legend>Submit a proof</legend>
+      <label><input type="radio" name="batchProof" value="24" defaultChecked /> Batch 24</label>
+      <label><input type="radio" name="batchProof" value="25" /> Batch 25</label>
+    </fieldset>
+  </div>
+  <div className="batch-stage batch-join" role="status" aria-atomic="true">
+    <div className="proof-match">
+      <strong>Match · Batch 24 can settle</strong>
+      <p>NEVM checks the proof against the expected batch. Next, check that a ChainLock covers the settlement.</p>
+    </div>
+    <div className="proof-mismatch">
+      <strong>Mismatch · Settlement rejected</strong>
+      <p>The verified hash belongs to batch 25. It says nothing about your order in batch 24.</p>
+    </div>
+  </div>
+  <figcaption>The numbers stand in for batch hashes. This example simulates the comparison.</figcaption>
+</figure>
 
-1. **Read the local receipt.** The sequencer orders the payment in an Edgechain block. The receipt records its execution status and logs. A batch later groups that block with others.
-2. **Identify the published data.** The batcher derives a 32-byte BLAKE2s ID from each encoded blob and submits the full blobs to Core. For 5 MiB of application data, the Edge commit carries three IDs, **96 bytes** in its blob-ID field. Anyone with a copy can hash each blob and match it against the ordered list. [Batch publication](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/node/bin/src/batcher/mod.rs#L578-L605) · [Encoding and exact wire sizes](./data-availability.mdx#how-much-crosses-gateway)
-3. **Check execution against that data.** The proving program derives the blob IDs from the batch it executed. Keccak-256 commits to the IDs in order. The wrapped proof binds the state transition to the batch commitment. To accept it, the real verifier must check the proof against the agreed public input. A reader who wants to inspect a published payload fetches its bytes from Core or a retaining archive. [Proving guest](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/scripts/patches/zksync-os-syscoin-v0.4.0.patch#L271-L289) · [Ordered commitment](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L580-L591) · [Settlement public input](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/l1_sender/src/commands/prove.rs#L350-L375)
-4. **Match the two settlements.** Find the Edge batch’s execution event on Gateway. Its Gateway block belongs to a numbered Gateway batch. On NEVM, match that range to the Gateway batch’s commit, proof and execution records. Before submitting the Gateway commit, the node checks its own DA publications and the forwarded Edge blob references under its configured finality policy. [Gateway commit checks](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/node/bin/src/batcher/bitcoin_da_finality_gate.rs#L598-L636)
+1. **Read the receipt.** A market fills your order in an Edgechain block. Its receipt tells you what the application did. A later batch includes that block.
+2. **Identify the publication.** The batcher publishes the encoded bytes on Core. Anyone with a copy can recompute the blob identifiers. Their order matters. A stored digest alone cannot recreate missing data. [Data availability](./data-availability.mdx)
+3. **Match the proof.** Suppose your order belongs to batch 24. A valid proof for batch 25 may pass its own cryptographic checks. Settlement still fails for 24 because the verified hash must match the one derived from the stored batches and chain settings. Check the actual verifier and the public input it accepted.
+4. **Confirm the history.** Find the execution event on NEVM. Identify the corresponding Core block and verify that a ChainLock covers that block or a descendant. A lock on the earlier data publication alone is insufficient.
+
+### How direct verification works
+
+The GKR protocol reduces a claim about a computation to checks on its circuit layers. WHIR checks claims about the polynomials used to represent that computation, with commitments built from hashes. The NEVM verifier checks the proof and records the verified batch hash. The settlement contract checks that hash against the expected input. The security of the deployed verifier depends on its parameters and implementation. [Proof system background](https://www.zksync.io/blog/introducing-airbender-prime) · [WHIR paper](https://eprint.iacr.org/2024/1586)
+
+### Earlier Genesis route {#earlier-genesis-route}
+
+The historical trace uses an intermediate chain called Gateway. An Edgechain batch executed there, then a second batch containing that execution settled on Tanenbaum NEVM. The final verifier used a mock proof. The trace documents how the records connect. It cannot establish validity under the direct verifier.
 
 Try the two-settlement check on Genesis. Edge block **10,968** belongs to Edge batch **10,436**. Gateway executed that batch in **block 31,362**. In turn, Gateway batch **9,448** covers blocks **31,360–31,362** and settled on Tanenbaum NEVM. The five public records span **22 minutes 37 seconds**. The NEVM proof transaction for this Gateway batch used the V8 testnet mock format. [Trace the transaction and decode the proof format](../reference/zksys.mdx#trace-a-public-testnet-transaction)
 
-## Why there are two proof stages
+## Proof stages in the earlier stack {#why-there-are-two-proof-stages}
 
 The V32 server code separates execution V7 from proving V8. In the V8 proof path a worker proves the RISC-V batch program with Airbender. FRI is a low-degree test used by the proof system to check polynomial encodings of execution constraints. Merkle commitments bind queries to previously committed data. The server verifies the submitted proof and binds its output to the expected batch public input and program. Proof shape, recursion, and batch input checks all matter to what the verifier has accepted. [Execution and proving versions](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/docs/src/design/prover_api.md) · [V8 proof verifier](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/node/bin/src/prover_api/fri_proof_verifier.rs#L51-L146) · [Airbender source](https://github.com/syscoin/zksync-airbender/tree/b91eeaecc4d1b9a42ea6843432bb3e014899b303)
 
 The separate SNARK stage aggregates and wraps proof work for an EVM-friendly verifier. The real proof producer checks that the deployed wrapper identifies itself as production mode and exposes the expected canonical verification key. An installed wrapper and valid public-input binding are part of the settlement security model. With a PLONK wrapper, the end-to-end system also has the wrapper's cryptographic and setup assumptions. The wrapper makes the proof cheap to verify in an EVM contract, at the cost of carrying those assumptions through settlement. [Wrapper readiness](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/docs/src/design/prover_api.md#real-snark-readiness) · [Wrapper implementation](https://github.com/syscoin/zkos-wrapper) · [Airbender prover implementation](https://github.com/syscoin/zksync-airbender-prover)
 
-## What Gateway changes
+## Compact references in the Gateway route {#what-gateway-changes}
 
 Gateway processes compact references from multiple Edgechains. Each chain publishes its full batch data on Core and puts an ordered list of 32-byte digests in its Gateway commit. The validity proof binds execution to the data commitment. Edgechains still share Gateway’s capacity for transaction processing, proving, and settlement. [Publication format](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/batch_types/src/batch_info.rs#L430-L512) · [Testnet measurements](https://syscoin.org/news/zksys-update)
 
@@ -101,6 +121,12 @@ The Gas Tank’s 1:1 accounting is between deposited zkSYS and gas credit. SYS a
 Use the [public Genesis commands](../reference/zksys.mdx) to check the network, [inspect a deployment's issuance and gas contracts](../reference/zksys.mdx#inspect-issuance-and-gas-credit), or read the [DA lifecycle](data-availability.mdx) for retention, retrieval, and membership checks.
 
 ## Wallets and post-quantum account authorization
+
+The native zkSYS Frame account design separates authorization from execution. An account holds a commitment to its next signing key. To authorize an action, the wallet supplies the public key, a SHA-256 SHRINCS signature and a new commitment. The account checks the current key and signature and retires the exposed authority when authorization succeeds. An account can keep its address across key changes.
+
+Custom validators and recovery paths can have different rules. The same frame approach is planned for NEVM. Check the deployed account before assuming rotation is enforced. The [draft frame transaction format](https://eips.ethereum.org/EIPS/eip-8141) does not specify a particular signature or rotation policy. [Native Core spending](./post-quantum.mdx#native-spending) uses a separate output policy.
+
+### Earlier smart-account experiment
 
 **Pali v5** supports experimental post-quantum signing for zkSYS smart accounts. Pali manages the SLH-DSA keys locally. The validator module checks each user operation against the account’s authorized signer. With ERC-4337 modules, the account can set its own signing and recovery policies. [SLH-DSA integration in Pali](https://docs.paliwallet.com/docs/developers/slh-dsa-smart-accounts) · [ERC-4337](https://eips.ethereum.org/EIPS/eip-4337)
 

@@ -32,9 +32,9 @@ A signed revocation takes effect when the application processes it. If a sequenc
 
 ## Where Syscoin fits
 
-In the zkSYS design, an application runs on an Edgechain. It publishes batch data to Syscoin Core and its batches settle on Gateway. Gateway settles its own batches on NEVM. To verify an older decision, a participant needs access to the retained batch data and an authenticated starting state. Choose a retention period that covers the application's dispute window. [System architecture](../architecture/overview.mdx) · [What to retain](../architecture/data-availability.mdx#what-can-someone-verify-a-week-later)
+In the zkSYS design, an application runs on an Edgechain. It publishes batch data to Syscoin Core. In the direct settlement design, an NEVM contract verifies the proof for that batch. The participants can check that the contract applied their rule, even if the agent that submitted the transaction goes offline. To verify an older decision, a participant needs access to the retained batch data and an authenticated starting state. Choose a retention period that covers the application's dispute window. [System architecture](../architecture/overview.mdx) · [What to retain](../architecture/data-availability.mdx#what-can-someone-verify-a-week-later)
 
-A public Genesis testnet payment shows the settlement route. Its Edgechain batch settled on Gateway, and the enclosing Gateway batch reached Tanenbaum NEVM using a mock proof. Check the deployed verifier and network status before relying on validity-proof enforcement. [Trace the testnet payment](../reference/zksys.mdx#trace-a-public-testnet-transaction) · [Network status](./status.mdx)
+A public Genesis testnet payment shows the earlier settlement route. Its Edgechain batch settled on Gateway, and the enclosing Gateway batch reached Tanenbaum NEVM using a mock proof. Check the deployed verifier and network status before relying on validity-proof enforcement. [Trace the testnet payment](../reference/zksys.mdx#trace-a-public-testnet-transaction) · [Network status](./status.mdx)
 
 ## Verification across distance
 

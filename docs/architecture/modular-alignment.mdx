@@ -4,18 +4,18 @@ sidebar_position: 6
 description: What belongs in base consensus, how independent execution layers can align with SYS, and what keeps the arrangement accountable.
 ---
 
-A rule is **enshrined** when all base-layer nodes must enforce it. An Edgechain can instead set its own rules and align economically with Syscoin. For example, zkSYS uses SYS stake and eligible Sentry collateral to assign reward weight while keeping its prover payments out of Core consensus. [System architecture](./overview.mdx) · [zkSYS operator model](./zksys.mdx#sequencing-proving-and-recovery)
+A rule is **enshrined** when all base-layer nodes must enforce it. An Edgechain can instead set its own rules and align economically with Syscoin. For example, the zkSYS reference contracts use SYS stake and eligible Sentry collateral to assign reward weight while keeping prover payments out of Core consensus. [System architecture](./overview.mdx) · [zkSYS operator model](./zksys.mdx#sequencing-proving-and-recovery)
 
 | Trade-off | Enshrine more in the base protocol | Run it separately and align with the base |
 | --- | --- | --- |
 | **Shared guarantees** | The base protocol can enforce uniform validity or availability rules, give users common verification semantics, and reduce the number of independently governed interfaces. | Each execution layer can choose its own cadence, verifier, fee policy, and governance. It inherits the guarantees of the base services it actually uses. Users check its contract and exit assumptions separately. |
-| **Growth and cost** | Universal validation can make common functions widely accessible. More mandatory work per block raises node or prover requirements. Protocol-wide rules and upgrades coordinate the cost across all users. | Execution and proof production can grow independently across operators. Core still pays the common cost of DA, and the settlement chain still pays for contract execution and proof verification. Shared capacity can become congested. |
+| **Growth and cost** | Universal validation can make common functions widely accessible. More mandatory work per block raises node or prover requirements. Protocol-wide rules and upgrades coordinate the cost across all users. | Execution and proof production can grow independently across operators. Edgechains share Core’s capacity for data publication and NEVM’s capacity for contract execution and proof verification. Either can become congested. |
 | **Governance and failure** | Base rules give participants one place to check an invariant. Changes require base-level coordination, and a defect in mandatory verification can affect all validators. | Each layer can change policy without changing Core. This adds dependencies on sequencer replacement, prover participation, contract upgrade authority, and recovery or exit rules. |
 | **Economics** | The base protocol can specify who pays for mandatory work and who receives rewards. A universal policy can be difficult to adapt to specialized workloads. | An Edgechain can pay for its own specialized work. Charging gas in SYS creates a use for SYS. Reward eligibility linked to SYS stake or qualifying collateral adds a separate link to the base economy. |
 
 ## What the base should be able to decide on its own
 
-Syscoin's UTXO layer checks transfers, proof of work, data publication, and finality. NEVM supplies programmable settlement. Application behavior and specialized execution can evolve at the Edgechain without continually adding application rules to UTXO consensus. [Core architecture](./core.mdx) · [The original base-layer design](https://jsidhu.medium.com/blockchain-idealisms-b61c5781ddc3)
+Syscoin's UTXO layer checks transfers, proof of work, data publication, and finality. In the [direct zkSYS design](./zksys.mdx#follow-an-application-transaction), each Edgechain publishes complete blobs on Core and settles its batch directly on NEVM. A contract on NEVM checks the proof against the batch commitment, which binds the ordered blob IDs. An application can change its own rules without adding them to UTXO consensus. [Core architecture](./core.mdx) · [The original base-layer design](https://jsidhu.medium.com/blockchain-idealisms-b61c5781ddc3)
 
 Core lets miners submit valid work without a quorum vote for every new block. A loss of quorum can stall finality without halting mining above the last accepted ChainLock. New work must build on the locked history. [Mining and the durable finality boundary](./core.mdx#what-survives-a-finality-outage)
 
@@ -27,7 +27,7 @@ An Edgechain can charge gas in SYS while directing its issuance and ordering rev
 
 ## Who pays for the shared infrastructure?
 
-Trace a publisher’s Core transaction fee, a settlement sender’s NEVM gas charge, and the protocol’s issuance separately. A fee moves or burns a user’s existing balance. Issuance creates units under the rules of the paying chain.
+For a directly settled batch, the publisher pays a Core transaction fee for the data and the settlement sender pays NEVM gas. Track protocol issuance separately. A fee moves or burns a user’s existing balance. Issuance creates units under the rules of the paying chain.
 
 ```mermaid
 flowchart TD
@@ -66,7 +66,7 @@ With the same weights and a period budget of **235 zkSYS**, completing one duty 
 
 Bob keeps his 100 zkSYS in either case. The 17.5 zkSYS Alice leaves unearned stays unminted. The v1 service design credits provers for accepted duties while one shared sequencer orders transactions. Adding provers therefore widens participation in proof production while the sequencer still controls ordering. [Admission, dispatch, and independence](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/docs/src/design/prover_service_v1.md#L12-L46)
 
-Reward weight, voting rights, and upgrade authority are separate grants of power. Core’s Sentries vote on treasury proposals. The Edgechain token supports delegated votes. In the reference deployment the issuer holds the mint role, the token administrator can govern role assignments, and the proxy administrator’s owner controls upgrades. [Core governance](../guides/governance.mdx) · [Token roles and delegation](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/contracts/src/zksys/SyscoinZKSYSToken.sol#L38-L109) · [Deployment roles](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/docs/src/guides/gateway_launch.md#L1917) · [Proxy ownership](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/contracts/src/zksys/ZkSysProxyAdmin.sol#L6-L11)
+Reward weight, voting rights, and upgrade authority are separate grants of power. Core’s Sentries vote on treasury proposals. The Edgechain token supports delegated votes. In the v0.24.4 reference configuration the issuer holds the mint role, the token administrator can govern role assignments, and the proxy administrator’s owner controls upgrades. Check the [deployed network and contracts](../intro/status.mdx) before assuming those roles apply. [Core governance](../guides/governance.mdx) · [Token roles and delegation](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/contracts/src/zksys/SyscoinZKSYSToken.sol#L38-L109) · [Earlier Gateway deployment guide, token roles](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/docs/src/guides/gateway_launch.md#L1917) · [Proxy ownership](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/contracts/src/zksys/ZkSysProxyAdmin.sol#L6-L11)
 
 ## Tapering issuance and optional gas use
 
