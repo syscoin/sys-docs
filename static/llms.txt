@@ -8,11 +8,11 @@ Check [deployment status](https://docs.syscoin.org/docs/intro/status) before int
 
 [Canonical page](https://docs.syscoin.org/docs/reference/overview)
 
-Use Blockbook for public UTXO lookups, SyscoinJS to build UTXO transactions, and `syscoin-cli` to query a local Core node. For smart contracts, use the NEVM or zkSYS JSON-RPC endpoint for the network where the contract is deployed. [SyscoinJS examples](https://docs.syscoin.org/docs/dev-resources/documentation/javascript-sdk-ref/syscoinjs) · [EVM RPC endpoints](https://docs.syscoin.org/docs/reference/nevm#endpoints-and-wallet-settings)
+Use Blockbook for public UTXO lookups, SyscoinJS to build UTXO transactions, and `syscoin-cli` to query a local Core node. For smart contracts, use the NEVM or zkSYS JSON-RPC endpoint for the network where the contract is deployed. [SyscoinJS examples](https://docs.syscoin.org/docs/dev-resources/documentation/javascript-sdk-ref/syscoinjs) · [NEVM RPC endpoints](https://docs.syscoin.org/docs/reference/nevm#endpoints-and-wallet-settings) · [zkSYS RPC and testnet](https://docs.syscoin.org/docs/reference/zksys#public-genesis-testnet)
 
 ### Start on zkSYS Genesis
 
-Connect on chain ID `57057` at `https://rpc-zk.tanenbaum.io`. The Genesis quickstart includes wallet setup, the faucet and the explorers for following settlement. [Genesis quickstart](https://docs.syscoin.org/docs/reference/zksys#start-on-zksys-genesis)
+Connect on chain ID `57057` at `https://rpc-zk.tanenbaum.io`. [Read a public receipt and find its batch](https://docs.syscoin.org/docs/reference/zksys#check-a-transaction-receipt) without a wallet. To submit a test transaction, use the [wallet settings and faucet](https://docs.syscoin.org/docs/reference/zksys#start-on-zksys-genesis).
 
 ### Read a Syscoin block from a terminal
 
@@ -61,7 +61,7 @@ syscoin-cli getblockheader "$tip"
 
 ### Start on zkSYS Genesis
 
-Genesis is the public zkSYS Edgechain testnet. You can read it immediately over JSON-RPC. To try an application with a wallet, start at the [zkSYS Portal](https://portal.tanenbaum.io).
+Genesis is the public zkSYS Edgechain testnet. With just `curl` and `jq`, you can [read a public receipt and find its batch](https://docs.syscoin.org/docs/reference/zksys#check-a-transaction-receipt). To try an application with a wallet, start at the [zkSYS Portal](https://portal.tanenbaum.io).
 
 1. **Choose the network.** In the Portal, select **zkSYS Tanenbaum** and connect your EVM wallet. For manual setup, use the Genesis RPC and chain ID **57057** below. Chainlist calls the same network *zkTanenbaum Testnet*. [Chainlist wallet settings](https://chainlist.org/chain/57057)
 2. **Get test gas.** Enter your public `0x` address in the faucet. It sends native test SYS, labeled **TSYS** in the Portal. [Genesis faucet](https://faucet-zk.tanenbaum.io)
@@ -100,23 +100,35 @@ curl --fail --silent --show-error "$zk_rpc" \
 
 ### Check a transaction receipt
 
-Set `tx_hash` to your transaction hash and `zk_rpc` to the application chain’s RPC endpoint.
+The [telescope booking](https://docs.syscoin.org/docs/intro/nutshell#follow-the-payment) is a worked example. To see a real receipt, read a public transaction on Genesis. No wallet or test funds are needed.
+
+This command selects the first transaction in the block the node reports as finalized. If the block is empty or unavailable, set `tx_hash` to a transaction hash from the [Genesis explorer](https://explorer-zk.tanenbaum.io). You can also use your own Genesis transaction hash.
 
 ```bash
-jq -nc --arg tx "$tx_hash" \
-  '{jsonrpc:"2.0",id:1,method:"eth_getTransactionReceipt",params:[$tx]}' | \
-  curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data-binary @- | \
-  jq '{error, receipt: (.result | if . then {transactionHash, blockNumber, blockHash, status, logs} else null end)}'
+zk_rpc=https://rpc-zk.tanenbaum.io
+tx_hash=$(curl -fsS "$zk_rpc" -H 'Content-Type: application/json' \
+  --data '{"jsonrpc":"2.0","id":1,"method":"eth_getBlockByNumber","params":["finalized",false]}' | \
+  jq -er '.result.transactions[0] // error("Choose a transaction in the Genesis explorer")')
 ```
 
-A missing receipt leaves execution unconfirmed. A status of `0x0` means execution failed. For `0x1`, check the emitting contract and logs to confirm the expected action. A successful receipt alone cannot establish settlement.
+Run the next two checks in the same terminal. For another application chain, set both `zk_rpc` and `tx_hash` for that chain.
+
+```bash
+receipt=$(jq -nc --arg tx "${tx_hash:?Set tx_hash to a transaction hash}" \
+  '{jsonrpc:"2.0",id:1,method:"eth_getTransactionReceipt",params:[$tx]}' | \
+  curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data-binary @-)
+printf '%s\n' "$receipt" | jq '{error, receipt: (.result | if . then {transactionHash, blockNumber, blockHash, status, logs} else null end)}'
+```
+
+Check that `transactionHash` matches your request. A missing receipt leaves execution unconfirmed. A status of `0x0` means execution failed. For `0x1`, check the emitting contract and logs to confirm the expected action. Even a receipt from a block labeled `finalized` does not tell you which proof NEVM accepted.
 
 #### Find the batch containing the transaction
 
-On nodes that support [`zks_getBatchByBlockNumber`](https://github.com/syscoin/zksync-os-server/blob/main/lib/rpc_api/src/zks.rs), set `block_hex` to the receipt’s `blockNumber`, including the `0x` prefix. The RPC takes a decimal block number.
+On nodes that support [`zks_getBatchByBlockNumber`](https://github.com/syscoin/zksync-os-server/blob/main/lib/rpc_api/src/zks.rs), convert the receipt’s hexadecimal `blockNumber` to the decimal number the RPC expects.
 
 ```bash
-block_number=$(printf '%d' "${block_hex:?Set block_hex from the receipt}")
+block_hex=$(printf '%s\n' "$receipt" | jq -er '.result.blockNumber // empty')
+block_number=$(printf '%d' "${block_hex:?No receipt block to look up}")
 jq -nc --argjson block "$block_number" \
   '{jsonrpc:"2.0",id:1,method:"zks_getBatchByBlockNumber",params:[$block]}' | \
   curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data-binary @- | \
@@ -300,6 +312,23 @@ On mainnet, **Syscoin Core** tracks spendable outputs, publishes data and enforc
 People can share a budget, trade or delegate work to software without putting one participant in charge of the record. For example, two labs can agree on a spending limit for an agent. Each lab can check the payment even if the agent goes offline.
 
 [Syscoin governance](https://docs.syscoin.org/docs/governance/overview) · [Humans, AI, and shared resources](https://docs.syscoin.org/docs/intro/human-and-ai)
+
+### Follow the payment
+
+Two labs budget 100 SYS for an hour of telescope time. SYS is Syscoin’s native currency. The contract rejects the agent’s 120 SYS request and accepts an 80 SYS booking for the public survey. How can each lab check the payment?
+
+1. **Execution.** A receipt on zkSYS shows the booking and payment. The labs check that the fund has 20 SYS left.
+2. **Publication.** The transaction joins batch 24. The batcher publishes the data on Core so both labs can check the same bytes.
+3. **Settlement.** In the direct settlement design, a contract on NEVM checks a proof for batch 24 and records the result. One proof covers many transactions.
+4. **Finality.** Once a ChainLock covers the Core block anchoring the settlement, nodes reject any competing history that omits it.
+
+The payment can be final even if clouds spoiled the observation. The labs still need [evidence of what happened at the telescope](https://docs.syscoin.org/docs/intro/human-and-ai#what-counts-as-a-truth-state).
+
+[Follow the batch](https://docs.syscoin.org/docs/architecture/overview#where-one-zksys-batch-goes) · [Read a real testnet receipt](https://docs.syscoin.org/docs/reference/zksys#check-a-transaction-receipt)
+
+### Why build on Bitcoin mining?
+
+A participating mining pool can reuse the same SHA-256 work to compete for rewards on Bitcoin and Syscoin. Core checks the parent work against Syscoin's target and validates Syscoin's transactions under its own rules. Sentry Nodes provide a separate finality mechanism by signing ChainLocks over Core blocks. [Merge mining and finality](https://docs.syscoin.org/docs/architecture/core)
 
 ### Current Research & Development
 

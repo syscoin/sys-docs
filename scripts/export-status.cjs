@@ -10,7 +10,7 @@ const pages = [
   {route: 'docs/reference/zksys', before: '## Inspect issuance and gas credit'},
   {route: 'docs/reference/nevm'},
   {route: 'docs/dev-resources/documentation/javascript-sdk-ref/syscoinjs'},
-  {route: 'docs/intro/nutshell', before: '## Why build on Bitcoin mining?'},
+  {route: 'docs/intro/nutshell', before: '## Where the other pieces fit'},
   {route: 'docs/intro/status'},
 ];
 

@@ -27,8 +27,8 @@ const guides = [
   },
   {
     title: 'Build with Core',
-    description: 'Read UTXOs, build transactions with SyscoinJS, and publish data.',
-    href: '/docs/reference/overview',
+    description: 'Read a block and transaction from a terminal, then query your own node.',
+    href: '/docs/reference/overview#read-a-syscoin-block-from-a-terminal',
   },
   {
     title: 'Try zkSYS Genesis testnet',

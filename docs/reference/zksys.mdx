@@ -7,7 +7,7 @@ sidebar_position: 2
 
 ## Start on zkSYS Genesis
 
-Genesis is the public zkSYS Edgechain testnet. You can read it immediately over JSON-RPC. To try an application with a wallet, start at the [zkSYS Portal](https://portal.tanenbaum.io).
+Genesis is the public zkSYS Edgechain testnet. With just `curl` and `jq`, you can [read a public receipt and find its batch](#check-a-transaction-receipt). To try an application with a wallet, start at the [zkSYS Portal](https://portal.tanenbaum.io).
 
 1. **Choose the network.** In the Portal, select **zkSYS Tanenbaum** and connect your EVM wallet. For manual setup, use the Genesis RPC and chain ID **57057** below. Chainlist calls the same network *zkTanenbaum Testnet*. [Chainlist wallet settings](https://chainlist.org/chain/57057)
 2. **Get test gas.** Enter your public `0x` address in the faucet. It sends native test SYS, labeled **TSYS** in the Portal. [Genesis faucet](https://faucet-zk.tanenbaum.io)
@@ -46,23 +46,35 @@ curl --fail --silent --show-error "$zk_rpc" \
 
 ## Check a transaction receipt
 
-Set `tx_hash` to your transaction hash and `zk_rpc` to the application chain’s RPC endpoint.
+The [telescope booking](../intro/nutshell.mdx#follow-the-payment) is a worked example. To see a real receipt, read a public transaction on Genesis. No wallet or test funds are needed.
+
+This command selects the first transaction in the block the node reports as finalized. If the block is empty or unavailable, set `tx_hash` to a transaction hash from the [Genesis explorer](https://explorer-zk.tanenbaum.io). You can also use your own Genesis transaction hash.
 
 ```bash
-jq -nc --arg tx "$tx_hash" \
-  '{jsonrpc:"2.0",id:1,method:"eth_getTransactionReceipt",params:[$tx]}' | \
-  curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data-binary @- | \
-  jq '{error, receipt: (.result | if . then {transactionHash, blockNumber, blockHash, status, logs} else null end)}'
+zk_rpc=https://rpc-zk.tanenbaum.io
+tx_hash=$(curl -fsS "$zk_rpc" -H 'Content-Type: application/json' \
+  --data '{"jsonrpc":"2.0","id":1,"method":"eth_getBlockByNumber","params":["finalized",false]}' | \
+  jq -er '.result.transactions[0] // error("Choose a transaction in the Genesis explorer")')
 ```
 
-A missing receipt leaves execution unconfirmed. A status of `0x0` means execution failed. For `0x1`, check the emitting contract and logs to confirm the expected action. A successful receipt alone cannot establish settlement.
+Run the next two checks in the same terminal. For another application chain, set both `zk_rpc` and `tx_hash` for that chain.
+
+```bash
+receipt=$(jq -nc --arg tx "${tx_hash:?Set tx_hash to a transaction hash}" \
+  '{jsonrpc:"2.0",id:1,method:"eth_getTransactionReceipt",params:[$tx]}' | \
+  curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data-binary @-)
+printf '%s\n' "$receipt" | jq '{error, receipt: (.result | if . then {transactionHash, blockNumber, blockHash, status, logs} else null end)}'
+```
+
+Check that `transactionHash` matches your request. A missing receipt leaves execution unconfirmed. A status of `0x0` means execution failed. For `0x1`, check the emitting contract and logs to confirm the expected action. Even a receipt from a block labeled `finalized` does not tell you which proof NEVM accepted.
 
 ### Find the batch containing the transaction {#trace-a-public-testnet-transaction}
 
-On nodes that support [`zks_getBatchByBlockNumber`](https://github.com/syscoin/zksync-os-server/blob/main/lib/rpc_api/src/zks.rs), set `block_hex` to the receipt’s `blockNumber`, including the `0x` prefix. The RPC takes a decimal block number.
+On nodes that support [`zks_getBatchByBlockNumber`](https://github.com/syscoin/zksync-os-server/blob/main/lib/rpc_api/src/zks.rs), convert the receipt’s hexadecimal `blockNumber` to the decimal number the RPC expects.
 
 ```bash
-block_number=$(printf '%d' "${block_hex:?Set block_hex from the receipt}")
+block_hex=$(printf '%s\n' "$receipt" | jq -er '.result.blockNumber // empty')
+block_number=$(printf '%d' "${block_hex:?No receipt block to look up}")
 jq -nc --argjson block "$block_number" \
   '{jsonrpc:"2.0",id:1,method:"zks_getBatchByBlockNumber",params:[$block]}' | \
   curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data-binary @- | \
