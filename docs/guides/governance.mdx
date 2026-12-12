@@ -5,7 +5,7 @@ description: Inspect Syscoin governance proposals, submit a funding request, and
 sidebar_position: 8
 ---
 
-Syscoin Core lets users submit funding proposals and valid Sentry Nodes vote on them. A proposal requests a payment from the base-chain superblock budget. Any user with the proposal fee can submit one. Funding votes use the voting key registered for the Sentry Node, which may be delegated. This guide follows the released Core v5.1.3 rules. [Proposal admission](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/rpc/governance.cpp#L118-L217) · [Funding vote verification](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/rpc/governance.cpp#L537-L573)
+Syscoin Core lets users submit funding proposals and valid Sentry Nodes vote on them. A proposal requests a payment from the base-chain superblock budget. Any user with the proposal fee can submit one. Funding votes use the voting key registered for the Sentry Node, which may be delegated. [Proposal and vote checks](https://github.com/syscoin/syscoin/blob/master/src/rpc/governance.cpp)
 
 For the design rationale and a public superblock example, see [Dynamic governance](../governance/dynamic-governance.mdx).
 
@@ -21,11 +21,11 @@ syscoin-cli gobject_get "$GOVERNANCE_HASH"
 syscoin-cli gobject_getcurrentvotes "$GOVERNANCE_HASH"
 ```
 
-Mainnet superblocks follow a 17,520-block cycle, roughly monthly at the target block interval. Tanenbaum uses 60 blocks. Use `nextsuperblock` for the next scheduled height. A proposal’s net funding vote is yes minus no. To qualify for selection, it must reach the greater of the network’s minimum governance quorum and one tenth of the current valid Sentry Node count, rounded down. Core considers qualifying proposals in order of net support and applies the payment window and budget. Verify actual payment in the superblock’s coinbase outputs. [Mainnet schedule](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/kernel/chainparams.cpp#L154-L161) · [Testnet schedule](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/kernel/chainparams.cpp#L324-L331) · [Proposal selection](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/governance/governance.cpp#L585-L677)
+Mainnet superblocks follow a 17,520-block cycle, roughly monthly at the target block interval. Tanenbaum uses 60 blocks. Use `nextsuperblock` for the next scheduled height. A proposal’s net funding vote is yes minus no. To qualify for selection, it must reach the greater of the network’s minimum governance quorum and one tenth of the current valid Sentry Node count, rounded down. Core considers qualifying proposals in order of net support and applies the payment window and budget. Verify actual payment in the superblock’s coinbase outputs. [Network schedules](https://github.com/syscoin/syscoin/blob/master/src/kernel/chainparams.cpp) · [Proposal selection](https://github.com/syscoin/syscoin/blob/master/src/governance/governance.cpp)
 
 ## How the superblock budget changes
 
-Under the released mainnet rules, the nominal SYS budget is a limit used to select payments. It starts from **2,000,000 SYS** when a valid previous superblock has no cached budget. At a scheduled superblock, qualifying proposals can draw up to 110% of the nominal budget, capped at **5,000,000 SYS**. Core records the actual payment for adjustment purposes as the coinbase output total above the ordinary block-payment allowance. Individual recipients and amounts are visible in the triggered superblock’s outputs. [Budget lookup](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/governance/governanceclasses.cpp#L486-L495) · [Output limit and utilization](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/masternode/masternodepayments.cpp#L69-L87) · [Selecting payable proposals](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/governance/governance.cpp#L638-L688)
+Under the released mainnet rules, the nominal SYS budget is a limit used to select payments. It starts from **2,000,000 SYS** when a valid previous superblock has no cached budget. At a scheduled superblock, qualifying proposals can draw up to 110% of the nominal budget, capped at **5,000,000 SYS**. Core records the actual payment for adjustment purposes as the coinbase output total above the ordinary block-payment allowance. Individual recipients and amounts are visible in the triggered superblock’s outputs. [Budget lookup](https://github.com/syscoin/syscoin/blob/master/src/governance/governanceclasses.cpp) · [Output limit and utilization](https://github.com/syscoin/syscoin/blob/master/src/masternode/masternodepayments.cpp) · [Selecting payable proposals](https://github.com/syscoin/syscoin/blob/master/src/governance/governance.cpp)
 
 | Payment relative to the prior nominal budget | Next nominal budget |
 | --- | --- |
@@ -34,7 +34,7 @@ Under the released mainnet rules, the nominal SYS budget is a limit used to sele
 | Above 95% and below 105% | Keep the prior budget. |
 | At least 105% | Increase by 10%, with a ceiling of **5,000,000 SYS**. |
 
-For a nominal budget of 2,000,000 SYS, a 1,900,000 SYS payout lowers the next budget to 1,800,000 SYS. A 2,100,000 SYS payout raises it to 2,200,000 SYS. A cycle with no payout leaves it at 2,000,000 SYS. [Budget constants](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/governance/governanceclasses.h#L96-L111) · [Budget adjustment](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/masternode/masternodepayments.cpp#L19-L35)
+For a nominal budget of 2,000,000 SYS, a 1,900,000 SYS payout lowers the next budget to 1,800,000 SYS. A 2,100,000 SYS payout raises it to 2,200,000 SYS. A cycle with no payout leaves it at 2,000,000 SYS. [Budget constants](https://github.com/syscoin/syscoin/blob/master/src/governance/governanceclasses.h) · [Budget adjustment](https://github.com/syscoin/syscoin/blob/master/src/masternode/masternodepayments.cpp)
 
 ## Submit a proposal
 
@@ -42,7 +42,7 @@ For a nominal budget of 2,000,000 SYS, a 1,900,000 SYS payout lowers the next bu
 2. Once you have reviewed the data, call `gobject_prepare` from a funded wallet using those values. In the default wallet configuration, this step commits and broadcasts the fee transaction. The current proposal fee is **150 SYS** burned on mainnet, plus the ordinary transaction fee. Save the returned fee transaction ID.
 3. Wait for six active-chain confirmations for the fee transaction, then use `gobject_submit` with the same parent hash, revision, creation time, hex data, and the fee transaction ID. Record the returned governance object hash and query it from a synced node.
 
-Use `syscoin-cli help gobject_prepare` and `syscoin-cli help gobject_submit` for argument order. A root proposal uses parent hash `0`. Rehearse the flow with test funds before preparing a mainnet proposal. [Proposal data validation](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/governance/governancevalidators.cpp#L72-L212) · [Fee and confirmation constants](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/governance/governanceobject.h#L30-L40) · [Fee transaction and broadcast](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/wallet/rpcgovernance.cpp#L222-L256)
+Use `syscoin-cli help gobject_prepare` and `syscoin-cli help gobject_submit` for argument order. A root proposal uses parent hash `0`. Rehearse the flow with test funds before preparing a mainnet proposal. [Proposal data validation](https://github.com/syscoin/syscoin/blob/master/src/governance/governancevalidators.cpp) · [Fee and confirmation constants](https://github.com/syscoin/syscoin/blob/master/src/governance/governanceobject.h) · [Fee transaction and broadcast](https://github.com/syscoin/syscoin/blob/master/src/wallet/rpcgovernance.cpp)
 
 ## Cast a funding vote
 
@@ -54,4 +54,4 @@ syscoin-cli -rpcwallet="$VOTING_WALLET" gobject_vote_alias \
 syscoin-cli gobject_getcurrentvotes "$GOVERNANCE_HASH"
 ```
 
-See the [Core v5.1.3 voting RPC](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/wallet/rpcgovernance.cpp#L324-L385) for parameters and the [post-quantum signing roles](../architecture/post-quantum.mdx#signing-roles-and-keys) for how governance keys are assigned under those rules.
+See the [Core voting RPC](https://github.com/syscoin/syscoin/blob/master/src/wallet/rpcgovernance.cpp) for parameters and the [post-quantum signing roles](../architecture/post-quantum.mdx#signing-roles-and-keys) for how governance keys are assigned under those rules.

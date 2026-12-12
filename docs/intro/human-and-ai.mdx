@@ -9,14 +9,16 @@ Software can make it cheaper to plan how to use shared resources. A community st
 
 ## The community sets the rules
 
-Suppose a computing cooperative lets a member's agent reserve **one GPU hour before Friday at noon**. Its application awards the slot to the first eligible request in the ledger's order. The grant must be active when the application processes the request. If the ledger records a revocation first, the application rejects the request.
+Two labs put **100 SYS** into a shared fund. They let an agent use it to book one telescope hour for a public sky survey. The observatory offers an hour for 80 SYS. The contract can accept the booking and leave 20 SYS in the fund. It must reject a private study even at the same price.
 
-The cooperative also needs a way to resolve disputes. If the application books an hour during an outage, members may need the original booking, a signed outage report, and an authorized panel to decide whether to award a replacement. Elinor Ostrom's work on shared resources describes how users can help set rules, monitor their application, and resolve disputes locally. [Ostrom's Nobel lecture](https://faculty.sites.iastate.edu/tesfatsi/archive/tesfatsi/BeyondMarketsAndStates.NobelLecture.EOstrom2009.pdf)
+The labs can withdraw permission. The contract checks whether the grant is still active when it processes the booking. If the revocation comes first in the ledger, the booking fails.
+
+What if the telescope was offline during the booked hour? The labs can give a panel authority to review the booking and a signed outage report, then decide whether to award a replacement. Elinor Ostrom's work on shared resources describes how users can help set rules, monitor their application, and resolve disputes locally. [Ostrom's Nobel lecture](https://faculty.sites.iastate.edu/tesfatsi/archive/tesfatsi/BeyondMarketsAndStates.NobelLecture.EOstrom2009.pdf)
 
 ```mermaid
 flowchart TD
     accTitle: A booking dispute uses the ledger and an outage report
-    accDescr: The ledger supplies the recorded booking. An outage report supplies evidence about the machine. Both inform the appeal panel, which can authorize a replacement if the cooperative's rules allow it.
+    accDescr: The ledger supplies the recorded booking. An outage report supplies evidence about the telescope. Both inform the appeal panel, which can authorize a replacement if the cooperative's rules allow it.
     Booking["Booking in the ledger"] --> Appeal["Appeal panel reviews evidence"]
     Report["Signed outage report"] --> Appeal
     Appeal -->|If the appeal succeeds| Remedy["Replacement booking recorded"]
@@ -24,7 +26,7 @@ flowchart TD
 
 ### What counts as a truth state?
 
-Participants with access to the ledger can check the grant, the ordering of transactions, and the recorded booking. A validity proof can establish that the program applied the agreed rule to its committed inputs. A signed report identifies who attested to an outage. The cooperative's appeals policy determines what weight to give that report and who can authorize a remedy. [Truth States](https://jsidhu.medium.com/truth-states-consciousness-and-decentralized-intelligence-d5415da47dc6) · [zkSYS proof stages](../architecture/zksys.mdx#why-there-are-two-proof-stages)
+Participants with access to the ledger can check the grant, the ordering of transactions, and the recorded booking. A validity proof can establish that the program applied the agreed rule to its committed inputs. A signed report identifies who attested to an outage. The labs’ appeals policy determines what weight to give that report and who can authorize a remedy. [Truth States](https://jsidhu.medium.com/truth-states-consciousness-and-decentralized-intelligence-d5415da47dc6) · [How NEVM checks the proof](../architecture/zksys.mdx#follow-an-application-transaction)
 
 ### If the operator stops cooperating
 
@@ -32,9 +34,9 @@ A signed revocation takes effect when the application processes it. If a sequenc
 
 ## Where Syscoin fits
 
-In the zkSYS design, an application runs on an Edgechain. It publishes batch data to Syscoin Core and its batches settle on Gateway. Gateway settles its own batches on NEVM. To verify an older decision, a participant needs access to the retained batch data and an authenticated starting state. Choose a retention period that covers the application's dispute window. [System architecture](../architecture/overview.mdx) · [What to retain](../architecture/data-availability.mdx#what-can-someone-verify-a-week-later)
+In this example, the contract runs on a zkSYS Edgechain. The booking and the 80 SYS payment enter batch 24. The batcher publishes its data on Core. In the [direct settlement design](../architecture/zksys.mdx#follow-an-application-transaction), a contract on NEVM checks the proof for batch 24 and records the result. Once a ChainLock covers that settlement, both labs can verify the payment even if the agent disappears.
 
-A public Genesis testnet payment shows the settlement route. Its Edgechain batch settled on Gateway, and the enclosing Gateway batch reached Tanenbaum NEVM using a mock proof. Check the deployed verifier and network status before relying on validity-proof enforcement. [Trace the testnet payment](../reference/zksys.mdx#trace-a-public-testnet-transaction) · [Network status](./status.mdx)
+To audit a booking, keep the batch data and an authenticated starting state for at least the dispute period. The proof establishes how the contract applied its rule. Checking whether the telescope delivered the promised observations still takes independent evidence. [System architecture](../architecture/overview.mdx) · [What to retain](../architecture/data-availability.mdx#what-can-someone-verify-a-week-later)
 
 ## Verification across distance
 

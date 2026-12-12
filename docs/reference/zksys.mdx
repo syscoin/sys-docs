@@ -1,47 +1,39 @@
 ---
 title: zkSYS and DA commands
-image: /img/social/genesis-settlement-trace.jpg
+image: /img/social/zksys-batch-paths.jpg
 description: Read-only checks for zkSYS network identity, issuance, gas credit, Core blobs, and NEVM DA membership.
 sidebar_position: 2
 ---
 
 ## Start on zkSYS Genesis
 
-Genesis is the public zkSYS Edgechain testnet. You can read it immediately over JSON-RPC. To try an application with a wallet, start at the [zkSYS Portal](https://portal.tanenbaum.io).
+Genesis is the public zkSYS Edgechain testnet. With just `curl` and `jq`, you can [read a public receipt and find its batch](#check-a-transaction-receipt). To try an application with a wallet, start at the [zkSYS Portal](https://portal.tanenbaum.io).
 
 1. **Choose the network.** In the Portal, select **zkSYS Tanenbaum** and connect your EVM wallet. For manual setup, use the Genesis RPC and chain ID **57057** below. Chainlist calls the same network *zkTanenbaum Testnet*. [Chainlist wallet settings](https://chainlist.org/chain/57057)
 2. **Get test gas.** Enter your public `0x` address in the faucet. It sends native test SYS, labeled **TSYS** in the Portal. [Genesis faucet](https://faucet-zk.tanenbaum.io)
 3. **Bridge funds if needed.** The Portal bridge supports transfers between Tanenbaum NEVM and Genesis. The zkSYS Bridge also offers a route from Ethereum Sepolia through Tanenbaum NEVM. Select the source, destination and token to see available routes. [Portal bridge](https://portal.tanenbaum.io/bridge) · [zkSYS Bridge](https://bridge-zk.tanenbaum.io)
 4. **Check the receipt.** Open **Transfers** in the Portal or paste the Genesis transaction hash into the explorer. For a bridge deposit, check the destination receipt to confirm the transfer arrived. [Genesis explorer](https://explorer-zk.tanenbaum.io)
 
-For a first read without a wallet, this request returns the Genesis chain ID (`0xdee1`), client version and sync status. Match the results by request ID.
+For a first read without a wallet, this request returns the Genesis chain ID (`0xdee1`) and sync status. Match the results by request ID.
 
 ```bash
 zk_rpc=https://rpc-zk.tanenbaum.io
 curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data '[
   {"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]},
-  {"jsonrpc":"2.0","id":2,"method":"web3_clientVersion","params":[]},
-  {"jsonrpc":"2.0","id":3,"method":"eth_syncing","params":[]}
+  {"jsonrpc":"2.0","id":2,"method":"eth_syncing","params":[]}
 ]' | jq '.[] | {id, result, error}'
 ```
 
 ## Public Genesis testnet
 
-The application executes on Genesis. Its Edgechain batch settles on Gateway, and Gateway’s own batch settles on Tanenbaum NEVM. Each chain has its own block heights, transaction hashes and explorer. [Published network settings](https://syscoin.org/news/zksys-genesis-public-testnet-is-live)
+Use Genesis to check application execution. For settlement, check [network status](../intro/status.mdx) and identify the settlement contract for your deployment.
 
 | Test network and role | Chain ID | RPC | Public explorer |
 | --- | --- | --- | --- |
 | zkSYS Genesis · application execution | 57057 · `0xdee1` | [Public Genesis RPC](https://rpc-zk.tanenbaum.io) | [Genesis explorer](https://explorer-zk.tanenbaum.io) |
-| Gateway · Edgechain settlement | 57001 · `0xdea9` | [Gateway RPC, operator access](https://rpc-gw.tanenbaum.io) | [Gateway explorer](https://explorer-gw.tanenbaum.io) · [Public blocks API](https://explorer-gw.tanenbaum.io/api/v2/blocks) |
-| Tanenbaum NEVM · Gateway settlement | 5700 · `0x1644` | [Public NEVM RPC](https://rpc.tanenbaum.io) | [Tanenbaum explorer](https://explorer.tanenbaum.io) |
+| Tanenbaum NEVM · L1 contracts | 5700 · `0x1644` | [Public NEVM RPC](https://rpc.tanenbaum.io) | [Tanenbaum explorer](https://explorer.tanenbaum.io) |
 
-Gateway restricts its JSON-RPC by operator IP allowlist. Public clients can read indexed Gateway blocks and execution events through the explorer API. This call returns the latest indexed Gateway block. [Gateway access policy](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/docs/src/guides/gateway_launch.md#L1767-L1772)
-
-```bash
-curl -fsS https://explorer-gw.tanenbaum.io/api/v2/blocks | jq -e '.items[0] | {height, hash}'
-```
-
-The next request returns the latest and finalized block hashes reported by this node. If the finalized query returns `null` or an error, the endpoint has supplied no finalized block for that request. The worked transaction below follows settlement on Gateway and NEVM.
+The following request compares the latest and finalized blocks reported by the selected node. If the finalized query returns an error or `null`, the endpoint has supplied no finalized block for this check.
 
 ```bash
 curl --fail --silent --show-error "$zk_rpc" \
@@ -52,62 +44,54 @@ curl --fail --silent --show-error "$zk_rpc" \
   ]' | jq '.[] | {id, error, block: (.result | if . then {number, hash} else null end)}'
 ```
 
-## Trace a public testnet transaction
+## Check a transaction receipt
 
-This Genesis transaction from November 18, 2026 settled on Gateway, whose enclosing batch settled on Tanenbaum NEVM. Match the block ranges and event commitments below to follow it across the three chains. The NEVM verifier accepted a testnet mock proof for this batch.
+The [telescope booking](../intro/nutshell.mdx#follow-the-payment) is a worked example. To see a real receipt, read a public transaction on Genesis. No wallet or test funds are needed.
 
-| Where to look | What to match |
-| --- | --- |
-| Genesis transaction | The transaction succeeded in Edge block **10,968**. The batch RPC below places that block in Edge batch **10,436** and reports Gateway execution block **31,362**. [Genesis receipt and token transfers](https://explorer-zk.tanenbaum.io/tx/0xa018d61db50752eeda10c6d52b51fd1741cc8eb41db46d9b972677539d5fef0b) |
-| Gateway execution | The settlement transaction in Gateway block **31,362** emitted `BlockExecution` for Edge batch **10,436**. The event’s state and batch commitments match the Genesis batch RPC result. [Gateway execution logs](https://explorer-gw.tanenbaum.io/api/v2/transactions/0x321f5184dea2ff8026bc84b01df304c8936b139e64b25774ffd326853b2391d9/logs) |
-| Gateway batch on NEVM | In Tanenbaum NEVM block **1,009,176**, the range report for Gateway batch **9,448** covers Gateway blocks **31,360–31,362**. The same transaction emitted the batch commitment. [NEVM range and commit events](https://explorer.tanenbaum.io/api/v2/transactions/0x4661a9f890147e1ceb4dc8647eeba801ec206d4a318b299083c291b89f9820f3/logs) |
-| Gateway batch proof on NEVM | In NEVM block **1,009,179**, the proof transaction for batch **9,448** succeeded. Its inner payload uses the V8 **testnet mock proof** format. The settlement contract emitted `BlocksVerification(9447, 9448)`. [Transaction and calldata](https://explorer.tanenbaum.io/api/v2/transactions/0xc82091801f6b0947db4bed5fb2400e07313e2730b0c37d389d2b3c5dba9fdde0) · [Verification event](https://explorer.tanenbaum.io/api/v2/transactions/0xc82091801f6b0947db4bed5fb2400e07313e2730b0c37d389d2b3c5dba9fdde0/logs) |
-| Gateway batch execution on NEVM | In NEVM block **1,009,182**, the same contract emitted `BlockExecution` for batch **9,448** with the original state and batch commitments. [NEVM execution logs](https://explorer.tanenbaum.io/api/v2/transactions/0x6498e1f4bd29000890343b377d9790b2a63db10e03d3d25fcd5ea1f9ed4f29e6/logs) |
-
-[![Elapsed block time after the Genesis receipt. Edge batch executed on Gateway at 3 minutes 21 seconds. NEVM recorded Gateway batch commitment at 12 minutes 11 seconds, mock proof acceptance at 16 minutes 37 seconds and execution at 22 minutes 37 seconds.](../../static/img/genesis-settlement-trace.webp)](../../static/img/genesis-settlement-trace.webp)
-
-The time from the Genesis receipt to NEVM execution was **22 minutes 37 seconds** for this batch. The chart measures elapsed block time for a testnet mock-proof submission. [V8 proof formats](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/l1_sender/src/commands/prove.rs#L434-L465)
-
-Reproduce the first link with `curl` and `jq`. Replace `tx_hash` to follow another mined transaction on the same deployment. The Ethereum receipt encodes its block number in hex. The zkSYS batch method takes that height as a JSON integer.
+This command selects the first transaction in the block the node reports as finalized. If the block is empty or unavailable, set `tx_hash` to a transaction hash from the [Genesis explorer](https://explorer-zk.tanenbaum.io). You can also use your own Genesis transaction hash.
 
 ```bash
 zk_rpc=https://rpc-zk.tanenbaum.io
-tx_hash=0xa018d61db50752eeda10c6d52b51fd1741cc8eb41db46d9b972677539d5fef0b
-
-block_hex=$(jq -nc --arg tx "$tx_hash" \
-  '{jsonrpc:"2.0",id:1,method:"eth_getTransactionReceipt",params:[$tx]}' | \
-  curl -fsS "$zk_rpc" -H 'content-type: application/json' --data-binary @- | \
-  jq -er '.result.blockNumber')
-block_number=$(printf '%d' "$block_hex")
-
-jq -nc --argjson block "$block_number" \
-  '{jsonrpc:"2.0",id:1,method:"zks_getBatchByBlockNumber",params:[$block]}' | \
-  curl -fsS "$zk_rpc" -H 'content-type: application/json' --data-binary @- | \
-  jq '{error, batch: .result.batch_info.batch_number, range: .result.block_range,
-       state: .result.batch_info.state_commitment, commitment: .result.batch_info.commitment,
-       settlementBlock: .result.execute_sl_block_number}'
+tx_hash=$(curl -fsS "$zk_rpc" -H 'Content-Type: application/json' \
+  --data '{"jsonrpc":"2.0","id":1,"method":"eth_getBlockByNumber","params":["finalized",false]}' | \
+  jq -er '.result.transactions[0] // error("Choose a transaction in the Genesis explorer")')
 ```
 
-In the event logs, each indexed value occupies a 32-byte topic. For `BlockExecution` the first topic identifies the event, followed by the batch number, state commitment, and batch commitment. For `ReportCommittedBatchRangeZKsyncOS` the three values are the batch number, first block, and last block. Match the emitting settlement contract as well as the values. Checking Core blob availability and destination withdrawal execution requires their respective records. [Event ABI](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/contract_interface/src/lib.rs#L385-L392) · [Batch watcher](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/l1_watcher/src/persist_batch_watcher.rs#L18-L30)
-
-<details>
-<summary>Reproduce the proof-format check with Foundry Cast</summary>
-
-Read the original transaction input. Decode the outer call, remove the one-byte encoding version `0x01`, then decode the previous batch, the new batch array and the submitted proof words. [Outer and inner ABI](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/contract_interface/src/lib.rs#L403-L410) · [Stored batch tuple](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/contract_interface/src/lib.rs#L350-L360) · [Versioned encoding](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/l1_sender/src/commands/prove.rs#L495-L509)
+Run the next two checks in the same terminal. For another application chain, set both `zk_rpc` and `tx_hash` for that chain.
 
 ```bash
-prove_tx=0xc82091801f6b0947db4bed5fb2400e07313e2730b0c37d389d2b3c5dba9fdde0
-input=$(cast tx "$prove_tx" input --rpc-url https://rpc.tanenbaum.io)
-inner=$(cast decode-calldata --json 'proveBatchesSharedBridge(address,uint256,uint256,bytes)' "$input" | \
-  jq -er '.[3] | select(startswith("0x01")) | "0x" + .[4:]')
-stored='(uint64,bytes32,uint64,uint256,bytes32,bytes32,bytes32,uint256,bytes32)'
-cast abi-decode --input --json "proofPayload(${stored},${stored}[],uint256[])" "$inner" | \
-  jq '{previous: .[0][0], batch: .[1][0][0], words: (.[2]|length), prefix: .[2][:3]}'
+receipt=$(jq -nc --arg tx "${tx_hash:?Set tx_hash to a transaction hash}" \
+  '{jsonrpc:"2.0",id:1,method:"eth_getTransactionReceipt",params:[$tx]}' | \
+  curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data-binary @-)
+printf '%s\n' "$receipt" | jq '{error, receipt: (.result | if . then {transactionHash, blockNumber, blockHash, status, logs} else null end)}'
 ```
 
-The decoded batches are **9,447 → 9,448**, with four proof words. The first three are **2051, 0, 13**. The first word is `0x803`, which selects verifier version 8 and proof type 3. The fourth word matches the folded public input computed from the previous and new state commitments, Gateway’s chain configuration and the batch commitment. This establishes that the sampled Gateway-to-NEVM submission used the test format that checks this binding. The real V8 format uses type 2 and carries 44 cryptographic proof words after the two routing words. [Type and sizes](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/l1_sender/src/commands/prove.rs#L16-L25) · [Public input calculation](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/l1_sender/src/commands/prove.rs#L344-L376) · [Mock and real encodings](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/l1_sender/src/commands/prove.rs#L437-L465)
+Check that `transactionHash` matches your request. A missing receipt leaves execution unconfirmed. A status of `0x0` means execution failed. For `0x1`, check the emitting contract and logs to confirm the expected action. Even a receipt from a block labeled `finalized` does not tell you which proof NEVM accepted.
 
-</details>
+### Find the batch containing the transaction {#trace-a-public-testnet-transaction}
+
+On nodes that support [`zks_getBatchByBlockNumber`](https://github.com/syscoin/zksync-os-server/blob/main/lib/rpc_api/src/zks.rs), convert the receipt’s hexadecimal `blockNumber` to the decimal number the RPC expects.
+
+```bash
+block_hex=$(printf '%s\n' "$receipt" | jq -er '.result.blockNumber // empty')
+block_number=$(printf '%d' "${block_hex:?No receipt block to look up}")
+jq -nc --argjson block "$block_number" \
+  '{jsonrpc:"2.0",id:1,method:"zks_getBatchByBlockNumber",params:[$block]}' | \
+  curl -fsS "$zk_rpc" -H 'Content-Type: application/json' --data-binary @- | \
+  jq '{error, batch: .result.batch_info.batch_number, range: .result.block_range,
+       commitment: .result.batch_info.commitment}'
+```
+
+Confirm that the returned block range includes the receipt’s block. An error or a missing batch leaves the lookup unresolved.
+
+### Verify settlement on Syscoin
+
+Use these checks for deployments configured to settle directly on NEVM. A Genesis receipt alone does not tell you which settlement path a batch used.
+
+1. **Identify the batch.** Match the chain ID, batch number and commitment to the settlement record. Check the ordered list of Core blob digests.
+2. **Check the data.** [Retrieve the blobs](#read-a-core-blob) from Core or an archive. Hash the bytes and match the ordered identifiers to the batch commitment.
+3. **Check the verifier.** On NEVM, identify the settlement contract and verify that it accepted the expected batch input and executed that batch. A proof for another batch cannot establish this result. [Compare two proofs](../architecture/zksys.mdx#follow-an-application-transaction)
+4. **Check finality.** Match the NEVM settlement block to its Core anchor. Check that a verified ChainLock covers the anchor or a descendant. A lock covering only the data publication does not establish settlement finality. [Core finality checks](./core.mdx#chainlocks-and-sentry-node-status)
 
 ## Inspect issuance and gas credit
 
@@ -121,7 +105,7 @@ cast call "$tank" 'token()(address)' --rpc-url "$zk_rpc" --block "$block"
 cast call "$issuer" 'token()(address)' --rpc-url "$zk_rpc" --block "$block"
 ```
 
-Both `token()` calls should match the verified token address on that chain. Inspect the issuance clock and the account's reward and stake records at the same block height. These are distinct balances. `pendingRewards` returns legacy or passive reward accounting. A service-enabled deployment exposes per-period bonuses separately through `pendingServiceRewards(address,uint256)`. [Issuer views](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/contracts/src/zksys/ZkSysIssuer.sol#L477-L525) · [Staking vault](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/contracts/src/zksys/ZkSysNativeStakingVault.sol#L19-L25)
+Both `token()` calls should match the verified token address on that chain. Inspect the issuance clock and the account's reward and stake records at the same block height. These are distinct balances. `pendingRewards` reports passive rewards. A service-enabled deployment exposes per-period bonuses separately through `pendingServiceRewards(address,uint256)`. [Issuer views](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysIssuer.sol) · [Staking vault](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysNativeStakingVault.sol)
 
 ```bash
 cast call "$issuer" 'startTime()(uint256)' --rpc-url "$zk_rpc" --block "$block"
@@ -130,7 +114,7 @@ cast call "$issuer" 'pendingRewards(address)(uint256)' "$account" --rpc-url "$zk
 cast call "$vault" 'stakeOf(address)(uint256)' "$account" --rpc-url "$zk_rpc" --block "$block"
 ```
 
-Check credit, backing, and the native SYS balance separately. The tank's zkSYS token balance should be at least its `totalCredits`. The `surplus()` view is clamped to zero, so it cannot diagnose a shortfall by itself. The native balance check remains relevant when sending ordinary transactions with tank credit. [Tank accounting](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/contracts/src/zksys/ZkSysGasTank.sol#L71-L98) · [Native validation](https://github.com/syscoin/zksync-os-server/blob/v0.24.4/lib/revm_consistency_checker/src/syscoin_gas_tank.rs#L120-L136)
+Check credit, backing, and the native SYS balance separately. The tank's zkSYS token balance should be at least its `totalCredits`. The `surplus()` view is clamped to zero, so it cannot diagnose a shortfall by itself. The native balance check remains relevant when sending ordinary transactions with tank credit. [Tank accounting](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysGasTank.sol) · [Native validation](https://github.com/syscoin/zksync-os-server/blob/main/lib/revm_consistency_checker/src/syscoin_gas_tank.rs)
 
 ```bash
 cast call "$tank" 'creditOf(address)(uint256)' "$account" --rpc-url "$zk_rpc" --block "$block"
@@ -150,9 +134,9 @@ syscoin-cli listnevmblobdata 10 0
 syscoin-cli getnevmblobdata "$digest" false
 ```
 
-The metadata response includes `versionhash`, `txid`, `mtp`, and `datasize`. When Core can locate the publication, it can also report `height`, `blockhash`, and `chainlock`. For inclusion and finality, check the publication transaction and its block on the active chain. [Core blob RPCs](https://github.com/syscoin/syscoin/blob/v5.1.3/src/services/rpc/nevmrpc.cpp#L98-L202)
+The metadata response includes `versionhash`, `txid`, `mtp`, and `datasize`. When Core can locate the publication, it can also report `height`, `blockhash`, and `chainlock`. For inclusion and finality, check the publication transaction and its block on the active chain. [Core blob RPCs](https://github.com/syscoin/syscoin/blob/master/src/services/rpc/nevmrpc.cpp)
 
-For a blob recorded as BLAKE2s, retrieve its bytes and check the digest locally. This example uses Python's BLAKE2s implementation. Use a Keccak-256 implementation for legacy blobs.
+For a blob recorded as BLAKE2s, retrieve its bytes and check the digest locally. This example uses Python's BLAKE2s implementation. For blobs marked Keccak-256, use the corresponding digest algorithm.
 
 ```bash
 set -o pipefail
@@ -170,7 +154,7 @@ If Core no longer serves the blob, query the archive provided by your deployment
 
 ## Check NEVM registration
 
-Set `nevm_rpc` to your [NEVM JSON-RPC endpoint](./nevm.mdx) and use the 32-byte `digest` from the previous section. The NEVM precompile at `0x0000000000000000000000000000000000000063` returns the digest if it is in the current data-hash index, or `0x` if it is absent. Treat an RPC error as an unavailable result. [NEVM precompile source](https://github.com/syscoin/go-ethereum/blob/v5.1.0/core/vm/contracts.go#L1212-L1226)
+Set `nevm_rpc` to your [NEVM JSON-RPC endpoint](./nevm.mdx) and use the 32-byte `digest` from the previous section. The NEVM precompile at `0x0000000000000000000000000000000000000063` returns the digest if it is in the current data-hash index, or `0x` if it is absent. Treat an RPC error as an unavailable result. [NEVM precompile source](https://github.com/syscoin/go-ethereum/blob/master/core/vm/contracts.go)
 
 ```bash
 jq -nc --arg data "0x$digest" \
@@ -181,4 +165,4 @@ jq -nc --arg data "0x$digest" \
     -H 'content-type: application/json' --data-binary @- | jq .
 ```
 
-The precompile is a current-index lookup, even if `eth_call` selects historical EVM state. To check when and where a digest was published, locate the original Core transaction. To check the data, retrieve and hash the blob. [NEVM index status](../intro/status.mdx#candidate-rules-design-targets-and-research)
+A positive result confirms that the index contains the digest. It does not identify a specific publication. To check when and where a digest was published, locate the original Core transaction. To check the data, retrieve and hash the blob. [NEVM index status](../intro/status.mdx#candidate-rules-design-targets-and-research)

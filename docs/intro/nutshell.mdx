@@ -4,30 +4,45 @@ sidebar_position: 1
 description: What Syscoin Core and NEVM do, how Bitcoin merge mining works, and where zkSYS fits.
 ---
 
-Syscoin is a Bitcoin-merge-mined blockchain. **Syscoin Core** processes SYS and UTXO asset transfers, accepts data publications, and enforces ChainLocks. **NEVM** runs Ethereum-compatible smart contracts. Core and NEVM run on mainnet. **zkSYS Genesis** is a public testnet for applications that execute on a separate chain and settle batches back to Syscoin. [Network status](./status.mdx) · [System architecture](../architecture/overview.mdx)
+Syscoin is a blockchain, a shared record of transactions that anyone can check. **SYS** is its currency. A **smart contract** is a program that enforces rules, such as how much a person or an AI agent can spend from a shared account.
 
 ## Mission
 
-An open source community dedicated to scaling Bitcoin, especially its proof-of-work security, to meet global needs and emerging use-cases, while sticking as close as possible to Bitcoin's original ideals.
+Two labs want an agent to book telescope time. Neither wants the other lab to control the money. They agree on a rule and put it in a contract. Even if the agent disappears, either lab can check what it was allowed to spend and what it actually paid.
 
-[Syscoin governance](../governance/overview.mdx) · [Humans, AI, and shared resources](./human-and-ai.mdx)
+[How groups set rules](./human-and-ai.mdx) · [How Syscoin funds shared work](../governance/overview.mdx)
+
+## Follow the payment
+
+The labs set aside **100 SYS** for one hour. The agent requests **120 SYS**. The contract refuses. The agent finds a slot for **80 SYS** and the contract pays the observatory. The labs have **20 SYS** left.
+
+How can both labs check the result without relying on the booking service? This example follows the **zkSYS** design, where an app processes payments on its own chain and settles the result on Syscoin.
+
+1. **Execution.** The app gives the labs a receipt for 80 SYS. They can check the recipient and balance. The app groups the payment with others in batch 24.
+2. **Publication.** The app publishes the batch data on **Syscoin Core**. Either lab can save a copy and check it later against the digital fingerprint on the chain.
+3. **Settlement.** A contract on **NEVM**, Syscoin’s smart contract layer, checks a zero-knowledge proof for batch 24. The proof lets it verify that the app followed the rules without repeating every payment. A proof for batch 25 fails this check.
+4. **Finality.** The result belongs to a block, one entry in the chain’s history. Once a **ChainLock** covers that block on Core, computers checking the chain reject any competing history that leaves it out.
+
+The payment can be final even if clouds spoiled the observation. The labs still need [evidence of what happened at the telescope](./human-and-ai.mdx#what-counts-as-a-truth-state).
+
+[Try the wrong proof](../architecture/zksys.mdx#follow-an-application-transaction) · [Follow the batch](../architecture/overview.mdx#where-one-zksys-batch-goes)
+
+**What can I use today?** Core and NEVM share one history on Syscoin mainnet. Genesis is a public zkSYS test network. You can [read a testnet receipt](../reference/zksys.mdx#check-a-transaction-receipt) there. The receipt alone shows what the app did. Check [network status](./status.mdx) before relying on direct settlement.
+
+## Why build on Bitcoin mining?
+
+Mining requires computing power. With **merge mining**, miners can reuse the work they already do for Bitcoin to secure Syscoin. Each Syscoin node checks that work against Syscoin’s own target and validates the transactions independently. Sentry Nodes sign ChainLocks to secure a block’s place in history. [Merge mining and finality](../architecture/core.mdx)
 
 ## Current Research & Development
 
 - **Post-quantum ChainLocks.** SLH-DSA authenticates Sentry operators, and WOTS+ keys sign scheduled ChainLock votes. [Certificate verification](../architecture/post-quantum.mdx#what-a-full-node-verifies)
-- **zkSYS.** An Edgechain executes application transactions and publishes batch data to Core. Gateway settles Edgechain batches and submits its own batches to NEVM. [zkSYS architecture](../architecture/zksys.mdx) · [Genesis quickstart](../reference/zksys.mdx#start-on-zksys-genesis)
-- **Post-quantum smart accounts.** An experimental SLH-DSA module authorizes operations for compatible zkSYS smart accounts. [Pali and zkSYS account signing](../architecture/zksys.mdx#wallets-and-post-quantum-account-authorization)
+- **zkSYS.** An Edgechain executes application transactions and publishes batch data to Core. In the direct settlement design, a contract on NEVM verifies the proof for that batch. [zkSYS architecture](../architecture/zksys.mdx) · [Genesis quickstart](../reference/zksys.mdx#start-on-zksys-genesis)
+- **Spending keys.** A [native Core payment](../architecture/post-quantum.mdx#native-spending) can require a hash-based signature under the upgrade rules. The zkSYS Frame account design replaces the exposed key after authorization. [Account validation and key rotation](../architecture/zksys.mdx#wallets-and-post-quantum-account-authorization)
 - **Bitcoin bridge.** The proposed bridge uses Syscoin block references recorded in Bitcoin coinbases to detect conflicting histories during a withdrawal. [Bitcoin bridge research](../architecture/bitcoin-bridge.mdx)
 
-## Why build on Bitcoin mining?
-
-A participating mining pool can reuse the same SHA-256 work to compete for rewards on Bitcoin and Syscoin. Core checks the parent work against Syscoin's target and validates Syscoin's transactions under its own rules. Sentry Nodes provide a separate finality mechanism by signing ChainLocks over Core blocks. [Merge mining and finality](../architecture/core.mdx)
-
-## Follow the payment
-
-A wallet sending a payment on zkSYS first gets a local execution receipt. The operator groups transactions into a batch, publishes its data on Core, and submits the batch for settlement. Gateway records the Edgechain batch, and NEVM settles the Gateway batch that contains that record. [Batch flow diagram](../architecture/overview.mdx#where-one-zksys-batch-goes) · [Trace a public testnet transaction](../reference/zksys.mdx#trace-a-public-testnet-transaction)
-
 ## Where the other pieces fit
+
+[Choose where to build](./syscoin-what.mdx) · [Set up a wallet](../guides/nevm/wallet-setup.mdx) · [Glossary](../reference/glossary.mdx)
 
 | If you want to… | Use |
 | --- | --- |

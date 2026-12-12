@@ -4,11 +4,11 @@ sidebar_position: 0
 description: Make a first Syscoin API call, build a UTXO payment with SyscoinJS, or connect an EVM application to NEVM or zkSYS.
 ---
 
-Use Blockbook for public UTXO lookups, SyscoinJS to build UTXO transactions, and `syscoin-cli` to query a local Core node. For smart contracts, use the NEVM or zkSYS JSON-RPC endpoint for the network where the contract is deployed. [SyscoinJS examples](../dev-resources/documentation/javascript-sdk-ref/syscoinjs.mdx) · [EVM RPC endpoints](./nevm.mdx#endpoints-and-wallet-settings)
+Use Blockbook for public UTXO lookups, SyscoinJS to build UTXO transactions, and `syscoin-cli` to query a local Core node. For smart contracts, use the NEVM or zkSYS JSON-RPC endpoint for the network where the contract is deployed. [SyscoinJS examples](../dev-resources/documentation/javascript-sdk-ref/syscoinjs.mdx) · [NEVM RPC endpoints](./nevm.mdx#endpoints-and-wallet-settings) · [zkSYS RPC and testnet](./zksys.mdx#public-genesis-testnet)
 
 ## Start on zkSYS Genesis
 
-Connect on chain ID `57057` at `https://rpc-zk.tanenbaum.io`. The Genesis quickstart includes wallet setup, the faucet and the explorers for following settlement. [Genesis quickstart](./zksys.mdx#start-on-zksys-genesis)
+Connect on chain ID `57057` at `https://rpc-zk.tanenbaum.io`. [Read a public receipt and find its batch](./zksys.mdx#check-a-transaction-receipt) without a wallet. To submit a test transaction, use the [wallet settings and faucet](./zksys.mdx#start-on-zksys-genesis).
 
 ## Read a Syscoin block from a terminal
 
@@ -44,7 +44,8 @@ syscoin-cli getblockheader "$tip"
 | Deploy a Solidity contract on Tanenbaum | [Foundry](../dev-resources/nevm/foundry.mdx) · [Hardhat](../dev-resources/nevm/hardhat.mdx) |
 | Check an unconfirmed Syscoin Platform Token payment | [Z-DAG status codes](../dev-resources/sys/z-dag.mdx) · [Local Core commands](./core.mdx#z-dag-status) |
 | Retrieve a blob and verify its BLAKE2s digest | [Read and hash a Core blob](./zksys.mdx#read-a-core-blob) |
-| Follow an Edgechain payment to settlement | [Genesis, Gateway and NEVM transaction trace](./zksys.mdx#trace-a-public-testnet-transaction) |
+| Verify direct settlement | [Check the batch, proof, execution and finality](./zksys.mdx#verify-settlement-on-syscoin) · [Compare two proofs](../architecture/zksys.mdx#follow-an-application-transaction) |
+| Check a transaction | [Read a zkSYS receipt and identify the settlement evidence](./zksys.mdx#check-a-transaction-receipt) |
 | Check which features are live on the selected network | [Network status](../intro/status.mdx) · [Protocol glossary](./glossary.mdx) · [Research and specifications](./research.mdx) |
 | Inspect a funding proposal, vote, or treasury payment | [Governance commands](../guides/governance.mdx#inspect-proposals-and-the-schedule) · [Dynamic budget and payout example](../governance/dynamic-governance.mdx) |
 

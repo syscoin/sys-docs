@@ -4,10 +4,12 @@ sidebar_position: 3
 description: Choose between a UTXO payment, a contract on NEVM, and execution on a zkSYS Edgechain.
 ---
 
+Start with what you need the network to do. A simple payment can go straight to Core. If the payment depends on a rule you write, such as a shared spending limit, use a smart contract.
+
 | To build… | Use | Start with |
 | --- | --- | --- |
-| Payments in SYS or Syscoin Platform Tokens | **Core** validates unspent transaction outputs (UTXOs) and their spending conditions. | [Core RPC](../reference/core.mdx) or [SyscoinJS](../dev-resources/documentation/javascript-sdk-ref/syscoinjs.mdx). For an eligible unconfirmed token transfer, see [Z-DAG](../dev-resources/sys/z-dag.mdx). |
+| Payments in SYS or Syscoin Platform Tokens | **Core** validates unspent transaction outputs (UTXOs) and their spending conditions. | [Read a block without running a node](../reference/overview.mdx#read-a-syscoin-block-from-a-terminal), then use [Core RPC](../reference/core.mdx) or [SyscoinJS](../dev-resources/documentation/javascript-sdk-ref/syscoinjs.mdx). For an eligible unconfirmed token transfer, see [Z-DAG](../dev-resources/sys/z-dag.mdx). |
 | A Solidity application on Syscoin | **NEVM** executes contracts on mainnet and Tanenbaum. | [NEVM endpoints](../reference/nevm.mdx#endpoints-and-wallet-settings) and [EVM tooling](../dev-resources/nevm/tooling.mdx). |
-| An application on the public zkSYS testnet | **Genesis** executes applications on an Edgechain. Batch data goes to Core, and settlement goes through Gateway to Tanenbaum NEVM. | [Genesis quickstart](../reference/zksys.mdx#start-on-zksys-genesis) and [batch lifecycle](../architecture/zksys.mdx#follow-an-application-transaction). |
+| An app that processes many transactions on its own chain | A **zkSYS Edgechain** groups transactions into batches and publishes the batch data to Core. In the direct settlement design, a contract on NEVM verifies the batch proof and records the result on Syscoin L1. | [Batch lifecycle](../architecture/zksys.mdx#follow-an-application-transaction) and [Genesis testnet quickstart](../reference/zksys.mdx#start-on-zksys-genesis). |
 
 NEVM and zkSYS Genesis use separate chain IDs and balances. Check the [network settings](./status.mdx) before connecting a wallet or choosing an RPC endpoint.

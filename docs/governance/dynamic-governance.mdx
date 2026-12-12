@@ -5,11 +5,11 @@ description: How Syscoin sets its public funding budget and how to verify a supe
 sidebar_position: 2
 ---
 
-The Nexus upgrade made Syscoin's public funding budget responsive to how much the network actually pays. The budget can move by up to 10% per cycle. Proposal details and votes show why a request qualified, and the superblock records what was paid. [Nexus rationale](https://syscoin.org/news/codename-nexus) · [Proposal approval](https://syscoin.org/news/syscoin-5-approved) · [Design background](https://medium.com/@sidhujag/dealing-with-social-conditions-in-a-decentralized-world-fd6d59552213)
+Syscoin adjusts its public funding budget based on how much the network pays. The budget can move by up to 10% per cycle. Proposal details and votes show why a request qualified, and the superblock records what was paid. [Nexus rationale](https://syscoin.org/news/codename-nexus) · [Proposal approval](https://syscoin.org/news/syscoin-5-approved) · [Design background](https://medium.com/@sidhujag/dealing-with-social-conditions-in-a-decentralized-world-fd6d59552213)
 
 ## How one cycle sets up the next
 
-Mainnet schedules a superblock every **17,520 blocks**. Each valid Sentry Node can vote on funding proposals through its registered voting key. Core ranks qualifying requests by net support and applies their payment windows and the cycle's spending limit. Sentry Nodes vote separately on the resulting payout list, called a governance trigger. When a trigger is approved, the superblock records the selected payments in its coinbase transaction. [Proposal and schedule commands](../guides/governance.mdx#inspect-proposals-and-the-schedule) · [Trigger voting](https://github.com/syscoin/syscoin/blob/ff8df9b44d603faf3cf78af28c633a066a8ec9a7/src/governance/governance.cpp#L736-L791)
+Mainnet schedules a superblock every **17,520 blocks**. Each valid Sentry Node can vote on funding proposals through its registered voting key. Core ranks qualifying requests by net support and applies their payment windows and the cycle's spending limit. Sentry Nodes vote separately on the resulting payout list, called a governance trigger. When a trigger is approved, the superblock records the selected payments in its coinbase transaction. [Proposal and schedule commands](../guides/governance.mdx#inspect-proposals-and-the-schedule) · [Trigger voting](https://github.com/syscoin/syscoin/blob/master/src/governance/governance.cpp)
 
 ```mermaid
 flowchart TD

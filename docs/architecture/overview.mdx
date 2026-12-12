@@ -4,9 +4,9 @@ sidebar_position: 0
 description: How Bitcoin merge mining, Core, NEVM, and zkSYS execution and settlement fit together.
 ---
 
-Syscoin Core validates UTXO transactions, checks data publications, and enforces ChainLocks. NEVM runs Ethereum-compatible contracts. Core blocks commit to their corresponding NEVM blocks, so both layers follow the same canonical history. [Core and NEVM](./core.mdx)
+A payment and the contract that authorized it need to agree on one history. Syscoin’s base layer (L1) has two parts. **Core** tracks which funds can be spent, checks published data and locks blocks into history with ChainLocks. **NEVM** runs Ethereum-compatible contracts. Each Core block identifies its corresponding NEVM block, so both follow the same history. [Core and NEVM](./core.mdx)
 
-zkSYS adds execution chains called **Edgechains**. An Edgechain executes transactions and publishes batch data to Core. **Gateway** settles Edgechain batches and submits its own batches to NEVM. [zkSYS architecture](./zksys.mdx) · [Network status](../intro/status.mdx)
+With **zkSYS**, an app can run on its own chain, called an **Edgechain**. It groups transactions into batches and publishes the batch data to Core. In the direct settlement design, a contract on NEVM checks a proof for the whole batch. Applications share the cost of verification across the transactions they include. Nodes can check the result without repeating every application transaction. [zkSYS architecture](./zksys.mdx) · [Network status](../intro/status.mdx)
 
 ## Where one zkSYS batch goes
 
@@ -18,36 +18,37 @@ zkSYS adds execution chains called **Edgechains**. An Edgechain executes transac
   <div className="batch-branches">
     <div className="batch-branch">
       <strong>Publish on Core</strong>
-      <p>Store the batch blobs. Their digests identify the published data.</p>
+      <p>Publish the full batch data. Each blob has a 32-byte fingerprint.</p>
     </div>
     <div className="batch-branch">
       <strong>Prove execution</strong>
-      <p>Bind the state transition to the batch data.</p>
+      <p>Prove that these transactions produced the claimed result under the app’s rules.</p>
     </div>
   </div>
-  <div className="batch-stage batch-gateway">
-    <strong>Settle on Gateway</strong>
-    <p>Check the Edgechain commitment and proof. Record the batch.</p>
+  <div className="batch-stage batch-join">
+    <strong>Settle on NEVM</strong>
+    <p>Check the proof against the expected batch and record its result.</p>
   </div>
   <div className="batch-arrow" aria-hidden="true" />
   <div className="batch-stage">
-    <strong>Settle on NEVM</strong>
-    <p>Verify and record the Gateway batch.</p>
+    <strong>Verify finality</strong>
+    <p>Check that a ChainLock covers the Core block anchoring the settlement.</p>
   </div>
-  <figcaption>Publication and proving can proceed in parallel after the batch is sealed. The final step settles the enclosing Gateway batch.</figcaption>
+  <figcaption>Publication and proving can proceed in parallel after the batch is sealed.</figcaption>
 </figure>
 
-A public example starts in Genesis block **10,968** and follows the payment through Gateway to Tanenbaum NEVM. Gateway batch **9,448** used a mock proof in this example. [Trace the transaction](../reference/zksys.mdx#trace-a-public-testnet-transaction)
+Two labs authorize [an 80 SYS telescope booking](../intro/nutshell.mdx#follow-the-payment). The payment is in batch 24. [Try a proof for batch 25](./zksys.mdx#follow-an-application-transaction) to see why a valid proof for another batch cannot settle this payment.
 
 ### Which record answers which question?
 
 | To check… | Look up |
 | --- | --- |
-| Whether the application processed the transaction | The Edgechain receipt and event logs. |
-| Which data was published | The Core publication and matching blob digests. Retrieve older blobs from an archive. [Verify a blob](../reference/zksys.mdx#read-a-core-blob) |
-| Whether Core finalized the publication | The accepted ChainLock and the publication block's ancestry. [ChainLocks](./core.mdx#what-survives-a-finality-outage) |
-| Whether the batch settled | The Edgechain batch execution on Gateway and the enclosing Gateway batch execution on NEVM. Check the proof type and verifier for that deployment. [Settlement trace](../reference/zksys.mdx#trace-a-public-testnet-transaction) |
-| Whether a cross-chain transfer completed | The execution record on the destination chain. [zkSYS transaction lifecycle](./zksys.mdx#follow-an-application-transaction) |
+| Whether the application processed the transaction | The [Edgechain receipt and event logs](../reference/zksys.mdx#check-a-transaction-receipt). |
+| Which data was published | The Core publication and matching blob digests. After expiry, retrieve the bytes from an archive. [Verify a blob](../reference/zksys.mdx#read-a-core-blob) |
+| Whether Core finalized the publication | The accepted ChainLock and the publication block's ancestry. [ChainLock coverage](./core.mdx#proof-of-work-and-finality) |
+| Whether the batch settled | The batch execution event and accepted proof on NEVM. Match the chain, batch, expected inputs and verifier. [Check the settlement](../reference/zksys.mdx#verify-settlement-on-syscoin) |
+| Whether the settlement is final | Match the NEVM execution block to its Core anchor. A [ChainLock](../reference/core.mdx#chainlocks-and-sentry-node-status) must cover that anchor. A lock on the publication alone is insufficient. |
+| Whether a cross-chain transfer completed | The execution record on the destination chain. [Cross-chain messages](./zksys.mdx#sequencing-proving-and-recovery) |
 
 ## Why Core and zkSYS run at different speeds
 
@@ -55,7 +56,11 @@ Core targets a block every 150 seconds. Edgechains set their own execution caden
 
 ## Connecting settlement back to Bitcoin
 
-Auxiliary proof of work lets participating Bitcoin miners reuse their work to mine Core blocks. Miners can also publish a Syscoin ancestor reference in a Bitcoin coinbase. The bridge research uses those references to detect conflicts in the history claimed by a withdrawal. [Bitcoin-anchored fork detection](./bitcoin-bridge.mdx)
+Auxiliary proof of work lets participating Bitcoin miners reuse their work to mine Core blocks. Syscoin nodes validate that work against Syscoin’s target. It can qualify even when the Bitcoin network never accepts the parent block.
+
+The [checkpoint design](./post-quantum.mdx#checkpoints-and-recovery) gives NEVM a reference to a Bitcoin block hash. A contract can check evidence about a Bitcoin payment against that reference while BTC stays on Bitcoin. It still needs evidence of inclusion and a confirmation policy.
+
+In the opposite direction, miners can publish a Syscoin ancestor reference in a Bitcoin coinbase. The bridge research uses those references to detect conflicts in the history claimed by a withdrawal. [Bitcoin-anchored fork detection](./bitcoin-bridge.mdx)
 
 ## When an application can stay on Core
 
@@ -71,7 +76,8 @@ In the zkSYS issuance design, eligible SYS stake or Sentry collateral sets rewar
 | --- | --- |
 | Merge mining | SHA-256 measures proof of work. |
 | Data publication | A versioned digest commits to the blob bytes. |
+| [Spending](./post-quantum.mdx#native-spending) | A fresh output can commit to a spending policy while keeping its public key hidden until use. |
 | Post-quantum ChainLocks | Hash-based signatures authenticate Sentry operators and their votes. |
 | zkSYS proofs | Hash commitments bind the prover to data checked by the proof system. |
 
-[Proof of Data Availability](./data-availability.mdx) · [Post-quantum ChainLocks](./post-quantum.mdx) · [zkSYS proof stages](./zksys.mdx#why-there-are-two-proof-stages)
+[Proof of Data Availability](./data-availability.mdx) · [Post-quantum ChainLocks](./post-quantum.mdx) · [zkSYS verification](./zksys.mdx#how-to-verify-settlement)

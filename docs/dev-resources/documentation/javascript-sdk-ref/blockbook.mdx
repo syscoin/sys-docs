@@ -4,7 +4,7 @@ sidebar_position: 7
 
 # Blockbook API
 
-Blockbook indexes transactions, addresses and blocks for wallet and application queries. API V2 exposes the index over REST and WebSocket. Older integrations may use the legacy REST and Socket.IO interfaces.
+Blockbook indexes transactions, addresses and blocks. Use REST for individual lookups and WebSocket for subscriptions.
 
 ## Syscoin endpoints
 
@@ -15,9 +15,9 @@ Blockbook indexes transactions, addresses and blocks for wallet and application 
 
 Pass the origin, such as `https://blockbook.syscoin.org`, to SyscoinJS. The library adds the API path. For direct REST requests, start at `/api/v2`. [First block and transaction lookup](../../../reference/overview.mdx#read-a-syscoin-block-from-a-terminal) · [SyscoinJS](./syscoinjs.mdx)
 
-## API V2
+## REST API
 
-V2 uses a common response format across supported chains. Amounts are strings in the smallest denomination, such as satoshis or wei, with no decimal point. Responses omit empty fields, including nulls, empty strings and arrays, and numeric zeroes. For example, a transaction with version zero can arrive without a `version` field.
+Blockbook uses a common response format across supported chains. Amounts are strings in the smallest denomination, such as satoshis or wei, with no decimal point. Responses omit empty fields, including nulls, empty strings and arrays, and numeric zeroes. For example, a transaction with version zero can arrive without a `version` field.
 
 ### REST API
 
@@ -35,45 +35,27 @@ V2 uses a common response format across supported chains. Amounts are strings in
 - [Balance history](#balance-history)
 
 #### Status page
-Returns the status of the indexer and its connected backend.
-```
-GET /api
+Check the network and sync state before relying on a balance. Compare the indexer’s `bestHeight` with the backend’s `blocks` and `headers`. For diagnostics, the full response also includes the indexer and backend versions.
+
+```bash
+curl -fsS https://blockbook.syscoin.org/api/v2
 ```
 
-Response:
+Selected fields from a Syscoin mainnet response are shown below. The heights change as new blocks arrive.
 
-```javascript
+```json
 {
   "blockbook": {
-    "coin": "Bitcoin",
-    "host": "blockbook",
-    "version": "0.3.5",
-    "gitCommit": "3d9ad91",
-    "buildTime": "2019-05-17T14:34:00+00:00",
-    "syncMode": true,
+    "coin": "Syscoin",
     "initialSync": false,
     "inSync": true,
-    "bestHeight": 577261,
-    "lastBlockTime": "2019-05-22T18:03:33.547762973+02:00",
-    "inSyncMempool": true,
-    "lastMempoolTime": "2019-05-22T18:10:10.27929383+02:00",
-    "mempoolSize": 17348,
-    "decimals": 8,
-    "dbSize": 191887866502,
-    "about": "Blockbook - blockchain indexer for Trezor wallet https://trezor.io/. Do not use for any other purpose."
+    "bestHeight": 2358261,
+    "decimals": 8
   },
   "backend": {
     "chain": "main",
-    "blocks": 577261,
-    "headers": 577261,
-    "bestBlockHash": "0000000000000000000ca8c902aa58b3118a7f35d093e25a07f17bcacd91cabf",
-    "difficulty": "6704632680587.417",
-    "sizeOnDisk": 250504188580,
-    "version": "180000",
-    "subversion": "/Satoshi:0.18.0/",
-    "protocolVersion": "70015",
-    "timeOffset": 0,
-    "warnings": ""
+    "blocks": 2358261,
+    "headers": 2358261
   }
 }
 ```
@@ -843,24 +825,3 @@ Example for subscribing to an address (or multiple addresses)
    }
 }
 ```
-
-## Legacy API V1
-
-The legacy API is a compatible subset of API provided by **Bitcore Insight**. It supports only Bitcoin-type coins. The details of the REST/socket.io requests can be found in the Insight's documentation.
-
-### REST API
-```
-GET /api/v1/block-index/<block height>
-GET /api/v1/tx/<txid>
-GET /api/v1/address/<address>
-GET /api/v1/utxo/<address>
-GET /api/v1/block/<block height | block hash>
-GET /api/v1/estimatefee/<number of blocks>
-GET /api/v1/sendtx/<hex tx data>
-POST /api/v1/sendtx (hex tx data in request body)
-```
-
-### Socket.io API
-Socket.io interface is provided at `/socket.io/`. The interface also can be explored using Blockbook Socket.io Test Page found at `/test-socketio.html`.
-
-Use the explicit `/api/v1/` prefix for legacy REST calls. Blockbook v0.3.5 also accepted unversioned paths.

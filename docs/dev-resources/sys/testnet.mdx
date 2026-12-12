@@ -1,10 +1,10 @@
 # Syscoin test networks
 
-For UTXO testing, install a released [Syscoin Core build](https://github.com/syscoin/syscoin/releases) and keep the testnet data separate from your mainnet data. Check the installed version’s options with `syscoind -help`.
+For UTXO testing, [start a Core node on Tanenbaum](../../guides/overview.mdx#run-a-syscoin-node-on-tanenbaum). If your node is already running and `syscoin-cli` is on your path, check its sync state and peer connections.
 
 ```bash
 syscoin-cli -testnet getblockchaininfo
 syscoin-cli -testnet getnetworkinfo
 ```
 
-Those examples assume a running Tanenbaum Core node. Read the `chain`, `blocks`, and `headers` fields to confirm the connection and sync state. For EVM development, use [NEVM Tanenbaum](../../reference/nevm.mdx) or [zkSYS Genesis](../../reference/zksys.mdx) and check the chain ID first. [Test funds](../tsys.mdx)
+Check that `chain` is `test` and compare `blocks` with `headers`. For EVM development, use [NEVM Tanenbaum](../../reference/nevm.mdx) or [zkSYS Genesis](../../reference/zksys.mdx) and check the chain ID first. [Test funds](../tsys.mdx)

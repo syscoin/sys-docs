@@ -1,6 +1,15 @@
-# Run an NEVM node
+---
+title: Run NEVM with Syscoin Core
+description: Start the bundled NEVM client on the Syscoin testnet and check the commands supported by your installation.
+---
 
-`sysgeth` is the NEVM execution client. It executes EVM transactions and serves Ethereum JSON-RPC. Syscoin Core manages it by default. If you run it as a separate service, use the client version supported by your Core release. [Syscoin Core releases](https://github.com/syscoin/syscoin/releases)
+For a first run, [start a Syscoin node on Tanenbaum](../overview.mdx#run-a-syscoin-node-on-tanenbaum). In that Linux setup, Syscoin Core starts the bundled NEVM client (`sysgeth`) for you.
+
+Core checks the chain and manages its history. The NEVM client executes EVM transactions and serves Ethereum JSON-RPC. To query an existing node instead, see the [public NEVM endpoints](../../reference/nevm.mdx#endpoints-and-wallet-settings).
+
+## Check the installed clients
+
+If you manage `sysgeth` as a separate service, use the client supported by your [Core release](https://github.com/syscoin/syscoin/releases). These commands show which binaries your shell finds and what options they support.
 
 ```bash
 syscoind --version
