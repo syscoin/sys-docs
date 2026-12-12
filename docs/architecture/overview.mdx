@@ -34,8 +34,10 @@ zkSYS adds execution chains called **Edgechains**. An Edgechain executes transac
     <strong>Verify finality</strong>
     <p>Check that a ChainLock covers the Core block anchoring the settlement.</p>
   </div>
-  <figcaption>Publication and proving can proceed in parallel after the batch is sealed. A proof for another batch cannot authorize this one.</figcaption>
+  <figcaption>Publication and proving can proceed in parallel after the batch is sealed.</figcaption>
 </figure>
+
+For example, the labs’ [80 SYS telescope booking](../intro/human-and-ai.mdx) travels in batch 24. [Try a proof for batch 25](./zksys.mdx#follow-an-application-transaction) to see why a valid proof for another batch cannot settle this payment.
 
 ### Which record answers which question?
 

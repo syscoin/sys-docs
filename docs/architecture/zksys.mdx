@@ -22,8 +22,8 @@ Check [network status](../intro/status.mdx) for availability. For a specific bat
 
 <figure className="batch-path" aria-label="Compare a batch with the proof presented to the verifier">
   <div className="batch-stage">
-    <strong>Your order is in batch 24</strong>
-    <p>Both proofs are valid for their own batches. Which one matches yours?</p>
+    <strong>The 80 SYS booking is in batch 24</strong>
+    <p>An agent paid for telescope time. Which proof covers that payment?</p>
   </div>
   <div className="batch-branches">
     <div className="batch-branch">
@@ -43,15 +43,15 @@ Check [network status](../intro/status.mdx) for availability. For a specific bat
     </div>
     <div className="proof-mismatch">
       <strong>Mismatch · Settlement rejected</strong>
-      <p>The verified hash belongs to batch 25. It says nothing about your order in batch 24.</p>
+      <p>The proof is valid for batch 25. Its hash differs from the one expected for batch 24, so it cannot settle the booking.</p>
     </div>
   </div>
   <figcaption>The numbers stand in for batch hashes. This example simulates the comparison.</figcaption>
 </figure>
 
-1. **Read the receipt.** A market fills your order in an Edgechain block. Its receipt tells you what the application did. A later batch includes that block.
+1. **Read the receipt.** The [labs’ agent](../intro/human-and-ai.mdx) books an hour for 80 SYS. Find the transaction receipt and the booking event. Use the block number to identify the batch that includes it. The same checks apply to a trade.
 2. **Identify the publication.** The batcher publishes the encoded bytes on Core. Anyone with a copy can recompute the blob identifiers. Their order matters. A stored digest alone cannot recreate missing data. [Data availability](./data-availability.mdx)
-3. **Match the proof.** Suppose your order belongs to batch 24. A valid proof for batch 25 may pass its own cryptographic checks. Settlement still fails for 24 because the verified hash must match the one derived from the stored batches and chain settings. Check the actual verifier and the public input it accepted.
+3. **Match the proof.** Check the verifier address and the public input it accepted. The verified hash must match the value derived from the stored batches and chain settings. Matching a batch number alone is insufficient.
 4. **Confirm the history.** Find the execution event on NEVM. Identify the corresponding Core block and verify that a ChainLock covers that block or a descendant. A lock on the data publication alone is insufficient.
 
 ### How direct verification works
