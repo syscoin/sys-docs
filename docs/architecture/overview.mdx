@@ -4,9 +4,9 @@ sidebar_position: 0
 description: How Bitcoin merge mining, Core, NEVM, and zkSYS execution and settlement fit together.
 ---
 
-Syscoin has one base layer (L1) with two parts. **Core** tracks spendable outputs, checks published data and enforces finality through ChainLocks. **NEVM** runs Ethereum-compatible contracts. Each Core block identifies its corresponding NEVM block, so both follow the same history. [Core and NEVM](./core.mdx)
+A payment and the contract that authorized it need to agree on one history. Syscoin’s base layer (L1) has two parts. **Core** tracks which funds can be spent, checks published data and locks blocks into history with ChainLocks. **NEVM** runs Ethereum-compatible contracts. Each Core block identifies its corresponding NEVM block, so both follow the same history. [Core and NEVM](./core.mdx)
 
-zkSYS adds execution chains called **Edgechains**. An Edgechain executes transactions and publishes batch data to Core. In the direct settlement design, a contract on NEVM checks a proof for the whole batch. Applications share the cost of verification across the transactions they include. Nodes can check the result without repeating every application transaction. [zkSYS architecture](./zksys.mdx) · [Network status](../intro/status.mdx)
+With **zkSYS**, an app can run on its own chain, called an **Edgechain**. It groups transactions into batches and publishes the batch data to Core. In the direct settlement design, a contract on NEVM checks a proof for the whole batch. Applications share the cost of verification across the transactions they include. Nodes can check the result without repeating every application transaction. [zkSYS architecture](./zksys.mdx) · [Network status](../intro/status.mdx)
 
 ## Where one zkSYS batch goes
 
@@ -22,7 +22,7 @@ zkSYS adds execution chains called **Edgechains**. An Edgechain executes transac
     </div>
     <div className="batch-branch">
       <strong>Prove execution</strong>
-      <p>Bind the state transition to the batch data.</p>
+      <p>Prove that these transactions produced the claimed result under the app’s rules.</p>
     </div>
   </div>
   <div className="batch-stage batch-join">
@@ -37,7 +37,7 @@ zkSYS adds execution chains called **Edgechains**. An Edgechain executes transac
   <figcaption>Publication and proving can proceed in parallel after the batch is sealed.</figcaption>
 </figure>
 
-For example, the labs’ [80 SYS telescope booking](../intro/human-and-ai.mdx) travels in batch 24. [Try a proof for batch 25](./zksys.mdx#follow-an-application-transaction) to see why a valid proof for another batch cannot settle this payment.
+Two labs authorize [an 80 SYS telescope booking](../intro/nutshell.mdx#follow-the-payment). The payment is in batch 24. [Try a proof for batch 25](./zksys.mdx#follow-an-application-transaction) to see why a valid proof for another batch cannot settle this payment.
 
 ### Which record answers which question?
 

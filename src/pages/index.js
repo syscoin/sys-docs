@@ -6,9 +6,9 @@ import styles from './index.module.css';
 
 const guides = [
   {
-    title: 'Understand Syscoin',
-    description: 'Follow one payment from the first receipt to a final record.',
-    href: '/docs/intro/nutshell',
+    title: 'How zkSYS scales',
+    description: 'See how an app groups many payments so Syscoin can check them with one proof.',
+    href: '/docs/architecture/zksys',
   },
   {
     title: 'Choose where to build',
@@ -45,17 +45,17 @@ export default function Home() {
         <header className={styles.hero}>
           <div className={styles.heroText}>
             <h1>Syscoin documentation</h1>
-            <p>Syscoin is a blockchain for payments and smart contracts. Bitcoin miners can secure it with the same work they use to mine Bitcoin. Syscoin nodes check every block against their own rules.</p>
+            <p>Syscoin is a blockchain for payments and smart contracts. People can set rules for shared funds and check each payment for themselves. Bitcoin miners can help secure both networks with the same work.</p>
             <div className={styles.actions}>
-              <Link className={`${styles.action} ${styles.primary}`} to="/docs/architecture/overview">See the architecture</Link>
+              <Link className={`${styles.action} ${styles.primary}`} to="/docs/intro/nutshell">Follow one payment</Link>
               <Link className={styles.action} to="/docs/reference/overview">Developer reference</Link>
             </div>
-            <p className={styles.status}><Link to="/docs/architecture/zksys">How zkSYS scales execution</Link><Link to="/docs/intro/status">Network status</Link></p>
+            <p className={styles.status}><Link to="/docs/architecture/overview">Architecture</Link><Link to="/docs/guides/nevm/wallet-setup">Set up a wallet</Link><Link to="/docs/intro/status">Network status</Link></p>
           </div>
           <figure className={styles.map} aria-label="How Bitcoin mining, Syscoin Core, and NEVM relate">
             <div className={styles.mining}>
               <strong><Link to="/docs/architecture/core#what-bitcoin-merge-mining-contributes">Bitcoin mining pools</Link></strong>
-              <span>Participating pools reuse SHA-256 work</span>
+              <span>Reuse the same mining work on Syscoin</span>
             </div>
             <div className={styles.miningLink} aria-hidden="true" />
             <div className={styles.mainnet}>

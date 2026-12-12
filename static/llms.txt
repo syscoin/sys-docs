@@ -185,7 +185,7 @@ curl -fsS "$RPC" -H 'Content-Type: application/json' --data '[
 
 Replace the abbreviated addresses and hashes with their full hex values. A transaction receipt supplies `blockHash`, `status` and `logs` once the transaction is mined. For UTXO balances, outputs and SPT transfers use [Blockbook REST](https://docs.syscoin.org/docs/dev-resources/documentation/javascript-sdk-ref/blockbook) or [Syscoin Core RPC](https://docs.syscoin.org/docs/reference/core).
 
-For contract deployment, see [Foundry](https://docs.syscoin.org/docs/dev-resources/nevm/foundry) or [Hardhat](https://docs.syscoin.org/docs/dev-resources/nevm/hardhat). For client setup, see [Run an NEVM node](https://docs.syscoin.org/docs/guides/nevm/sysgeth). The [Ethereum JSON-RPC reference](https://ethereum.org/en/developers/docs/apis/json-rpc/) describes the standard methods.
+For contract deployment, see [Foundry](https://docs.syscoin.org/docs/dev-resources/nevm/foundry) or [Hardhat](https://docs.syscoin.org/docs/dev-resources/nevm/hardhat). For client setup, see [Run NEVM with Syscoin Core](https://docs.syscoin.org/docs/guides/nevm/sysgeth). The [Ethereum JSON-RPC reference](https://ethereum.org/en/developers/docs/apis/json-rpc/) describes the standard methods.
 
 ## SyscoinJS for UTXO applications
 
@@ -303,32 +303,34 @@ For raw REST calls, use the [Blockbook API reference](https://docs.syscoin.org/d
 
 [Canonical page](https://docs.syscoin.org/docs/intro/nutshell)
 
-Syscoin is a blockchain for payments and smart contracts. A mining pool can secure both Bitcoin and Syscoin with the same work. Each Syscoin node checks the rules for itself.
-
-On mainnet, **Syscoin Core** tracks spendable outputs, publishes data and enforces finality. **NEVM** runs Ethereum-compatible contracts. Both share one history. **zkSYS** lets applications run on separate chains and combine many transactions into one batch. Genesis is the public zkSYS testnet. [Network status](https://docs.syscoin.org/docs/intro/status) · [System architecture](https://docs.syscoin.org/docs/architecture/overview)
+Syscoin is a blockchain, a shared record of transactions that anyone can check. **SYS** is its currency. A **smart contract** is a program that enforces rules, such as how much a person or an AI agent can spend from a shared account.
 
 ### Mission
 
-People can share a budget, trade or delegate work to software without putting one participant in charge of the record. For example, two labs can agree on a spending limit for an agent. Each lab can check the payment even if the agent goes offline.
+Two labs want an agent to book telescope time. Neither wants the other lab to control the money. They agree on a rule and put it in a contract. Even if the agent disappears, either lab can check what it was allowed to spend and what it actually paid.
 
-[Syscoin governance](https://docs.syscoin.org/docs/governance/overview) · [Humans, AI, and shared resources](https://docs.syscoin.org/docs/intro/human-and-ai)
+[How groups set rules](https://docs.syscoin.org/docs/intro/human-and-ai) · [How Syscoin funds shared work](https://docs.syscoin.org/docs/governance/overview)
 
 ### Follow the payment
 
-Two labs budget 100 SYS for an hour of telescope time. SYS is Syscoin’s native currency. The contract rejects the agent’s 120 SYS request and accepts an 80 SYS booking for the public survey. How can each lab check the payment?
+The labs set aside **100 SYS** for one hour. The agent requests **120 SYS**. The contract refuses. The agent finds a slot for **80 SYS** and the contract pays the observatory. The labs have **20 SYS** left.
 
-1. **Execution.** A receipt on zkSYS shows the booking and payment. The labs check that the fund has 20 SYS left.
-2. **Publication.** The transaction joins batch 24. The batcher publishes the data on Core so both labs can check the same bytes.
-3. **Settlement.** In the direct settlement design, a contract on NEVM checks a proof for batch 24 and records the result. One proof covers many transactions.
-4. **Finality.** Once a ChainLock covers the Core block anchoring the settlement, nodes reject any competing history that omits it.
+How can both labs check the result without relying on the booking service? This example follows the **zkSYS** design, where an app processes payments on its own chain and settles the result on Syscoin.
+
+1. **Execution.** The app gives the labs a receipt for 80 SYS. They can check the recipient and balance. The app groups the payment with others in batch 24.
+2. **Publication.** The app publishes the batch data on **Syscoin Core**. Either lab can save a copy and check it later against the digital fingerprint on the chain.
+3. **Settlement.** A contract on **NEVM**, Syscoin’s smart contract layer, checks a zero-knowledge proof for batch 24. The proof lets it verify that the app followed the rules without repeating every payment. A proof for batch 25 fails this check.
+4. **Finality.** The result belongs to a block, one entry in the chain’s history. Once a **ChainLock** covers that block on Core, computers checking the chain reject any competing history that leaves it out.
 
 The payment can be final even if clouds spoiled the observation. The labs still need [evidence of what happened at the telescope](https://docs.syscoin.org/docs/intro/human-and-ai#what-counts-as-a-truth-state).
 
-[Follow the batch](https://docs.syscoin.org/docs/architecture/overview#where-one-zksys-batch-goes) · [Read a real testnet receipt](https://docs.syscoin.org/docs/reference/zksys#check-a-transaction-receipt)
+[Try the wrong proof](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) · [Follow the batch](https://docs.syscoin.org/docs/architecture/overview#where-one-zksys-batch-goes)
+
+**What can I use today?** Core and NEVM share one history on Syscoin mainnet. Genesis is a public zkSYS test network. You can [read a testnet receipt](https://docs.syscoin.org/docs/reference/zksys#check-a-transaction-receipt) there. The receipt alone shows what the app did. Check [network status](https://docs.syscoin.org/docs/intro/status) before relying on direct settlement.
 
 ### Why build on Bitcoin mining?
 
-A participating mining pool can reuse the same SHA-256 work to compete for rewards on Bitcoin and Syscoin. Core checks the parent work against Syscoin's target and validates Syscoin's transactions under its own rules. Sentry Nodes provide a separate finality mechanism by signing ChainLocks over Core blocks. [Merge mining and finality](https://docs.syscoin.org/docs/architecture/core)
+Mining requires computing power. With **merge mining**, miners can reuse the work they already do for Bitcoin to secure Syscoin. Each Syscoin node checks that work against Syscoin’s own target and validates the transactions independently. Sentry Nodes sign ChainLocks to secure a block’s place in history. [Merge mining and finality](https://docs.syscoin.org/docs/architecture/core)
 
 ### Current Research & Development
 

@@ -1,11 +1,41 @@
 ---
 sidebar_position: 1
+description: Start, check and stop a Syscoin testnet node on Linux. Find guides for mining, Sentry Nodes and smart contracts.
 ---
 # Operator and developer guides
+
+## Run a node on the Syscoin testnet {#run-a-syscoin-node-on-tanenbaum}
+
+Tanenbaum is Syscoin’s public testnet. Run Syscoin Core here to practice verifying blocks on your own computer. To look up a block without downloading the chain, [query the public indexer](../reference/overview.mdx#read-a-syscoin-block-from-a-terminal).
+
+For this Linux example, unpack the [Syscoin Core release for x86-64](https://github.com/syscoin/syscoin/releases) with its bundled NEVM client (`sysgeth`). Open two terminals in the directory containing `syscoind` and `syscoin-cli`.
+
+In the first terminal, start Core and leave it running. The `-testnet` flag selects Tanenbaum and keeps its chain data separate from mainnet.
+
+```bash
+./syscoind -testnet
+```
+
+In the second terminal, check the network and sync progress. The first command waits for Core to accept requests.
+
+```bash
+./syscoin-cli -testnet -rpcwait getblockchaininfo
+./syscoin-cli -testnet getnetworkinfo
+```
+
+Check that `chain` is `test` and `connections` is above zero. Run `getblockchaininfo` again as Core downloads blocks. Watch `blocks` catch up to `headers` and `initialblockdownload` change to `false`.
+
+When you finish, stop Core from the second terminal and wait for the first process to exit.
+
+```bash
+./syscoin-cli -testnet stop
+```
+
+## More guides
 
 - [Core command reference](../reference/core.mdx) for version, sync, finality, and UTXO checks.
 - [Sentry node setup](./sentrynode_setup.mdx) for the released quorum system.
 - [Merged mining setup](./mining_setup.mdx) for pool operators.
-- [Run an NEVM node](./nevm/sysgeth.mdx) for the execution client and supported Core release.
+- [Run NEVM with Syscoin Core](./nevm/sysgeth.mdx) for the execution client and supported Core release.
 - [NEVM wallet setup](./nevm/wallet-setup.mdx) and [contract development tools](../dev-resources/nevm/tooling.mdx) for EVM users.
 - [zkSYS testnet](../reference/zksys.mdx) for the public Edgechain environment.

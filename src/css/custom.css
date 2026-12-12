@@ -53,6 +53,12 @@
 .markdown table td, .markdown table th { vertical-align: top; }
 .markdown img { border-radius: .5rem; }
 
+/* Keep the wrap and copy buttons above the first line, even while scrolling code. */
+@media screen {
+  .theme-code-block pre.prism-code > code { padding-top: 3.2rem; }
+  .markdown .theme-code-block pre.prism-code + div button { opacity: .85; }
+}
+
 @media (max-width: 620px) {
   .markdown table :is(td, th) { padding: .6rem; overflow-wrap: anywhere; }
   .markdown .stack-on-phone thead {

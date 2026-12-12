@@ -20,7 +20,11 @@ Check [network status](../intro/status.mdx) for availability. For a specific bat
 
 ## Follow an application transaction
 
-<figure className="batch-path" aria-label="Compare a batch with the proof presented to the verifier">
+<figure
+  className="batch-path"
+  aria-label="Compare a batch with the proof presented to the verifier"
+  onChange={event => event.currentTarget.querySelector('[role="status"]').scrollIntoView({block: 'nearest'})}
+>
   <div className="batch-stage">
     <strong>The 80 SYS booking is in batch 24</strong>
     <p>An agent paid for telescope time. Which proof covers that payment?</p>
@@ -28,7 +32,7 @@ Check [network status](../intro/status.mdx) for availability. For a specific bat
   <div className="batch-branches">
     <div className="batch-branch">
       <strong>Expected</strong>
-      <p>Commitment to batch 24 and its published data</p>
+      <p>Fingerprint of batch 24 and its published data</p>
     </div>
     <fieldset className="batch-branch proof-choice">
       <legend>Submit a proof</legend>
@@ -43,7 +47,7 @@ Check [network status](../intro/status.mdx) for availability. For a specific bat
     </div>
     <div className="proof-mismatch">
       <strong>Mismatch · Settlement rejected</strong>
-      <p>The proof is valid for batch 25. Its hash differs from the one expected for batch 24, so it cannot settle the booking.</p>
+      <p>The proof is valid for batch 25. The two batches have different fingerprints (hashes), so this proof cannot settle the booking in batch 24.</p>
     </div>
   </div>
   <figcaption>The numbers stand in for batch hashes. This example simulates the comparison.</figcaption>

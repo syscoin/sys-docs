@@ -139,6 +139,7 @@
   accent-color: var(--sys-accent);
 }
 .proof-choice label:has(:checked) { font-weight: 600; color: var(--sys-accent); }
+.batch-join[role="status"] { scroll-margin-block: .5rem; }
 .proof-mismatch,
 .batch-path:has(.proof-choice input[value="25"]:checked) .proof-match { display: none; }
 .batch-path:has(.proof-choice input[value="25"]:checked) .proof-mismatch { display: block; }
