@@ -4,7 +4,7 @@ sidebar_position: 2
 description: Mainnet and testnet settings for Syscoin Core, NEVM, and zkSYS, with upgrade and research status.
 ---
 
-Syscoin Core and NEVM share one settlement history. Check the network, contract addresses and verifier before relying on a batch.
+Syscoin Core and NEVM share one settlement history. A zkSYS receipt shows execution on an application chain. To check [direct settlement on NEVM](../reference/zksys.mdx#verify-settlement-on-syscoin), you also need the deployment’s contract addresses and verifier configuration.
 
 ## Mainnet and testnets {#released-networks-and-public-records}
 
@@ -13,7 +13,7 @@ Syscoin Core and NEVM share one settlement history. Check the network, contract 
 | **Syscoin Core mainnet** | SYS and UTXO assets, Bitcoin merge mining, BLS ChainLocks, and Proof of Data Availability (PoDA). | [Core releases](https://github.com/syscoin/syscoin/releases) · [Core RPC](../reference/core.mdx) · [Mainnet Blockbook](https://blockbook.syscoin.org/) |
 | **Syscoin NEVM mainnet** | Ethereum-compatible contracts on chain ID **57**. Ordinary accounts use secp256k1 signatures. | [NEVM RPC and wallet settings](../reference/nevm.mdx#endpoints-and-wallet-settings) · [Mainnet explorer](https://explorer.syscoin.org/) |
 | **Tanenbaum testnet** | Core testnet and Tanenbaum NEVM on chain ID **5700**. | [Testnet Core setup](../dev-resources/sys/testnet.mdx) · [Tanenbaum explorer](https://explorer.tanenbaum.io/) |
-| **zkSYS Genesis testnet** | zkSYS application execution on chain ID **57057**. Verify the settlement contract for the batch you are checking. | [Genesis quickstart](../reference/zksys.mdx#start-on-zksys-genesis) · [Genesis explorer](https://explorer-zk.tanenbaum.io/) |
+| **zkSYS Genesis testnet** | zkSYS application execution on chain ID **57057**. Verify the settlement contract for the batch you are checking. | [Genesis quickstart](../reference/zksys.mdx#start-on-zksys-genesis) · [Genesis explorer](https://explorer-zk.tanenbaum.io/) · [Check a receipt](../reference/zksys.mdx#check-a-transaction-receipt) |
 
 ## Development and research {#candidate-rules-design-targets-and-research}
 

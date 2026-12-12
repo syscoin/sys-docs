@@ -32,6 +32,7 @@ const config = {
   presets: [['classic', {
     docs: {
       sidebarPath: require.resolve('./sidebars.js'),
+      remarkPlugins: [require('./scripts/table-labels.cjs')],
       editUrl: 'https://github.com/syscoin/sys-docs/edit/master/',
     },
     blog: false,

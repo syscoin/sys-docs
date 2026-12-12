@@ -9,7 +9,7 @@ import {BlobRetentionFigure} from '@site/src/components/ProtocolFigures';
 
 Syscoin’s Proof of Data Availability (PoDA) lets applications publish blobs on Core. A publication transaction commits to the blob’s digest. Core validates and relays the full bytes for recent publications. The zkSYS code calls this “Bitcoin DA” because Core is merge-mined. The blob bytes are published on Syscoin. [Core blob RPCs](https://github.com/syscoin/syscoin/blob/master/src/services/rpc/nevmrpc.cpp) · [zkSYS batcher](https://github.com/syscoin/zksync-os-server/blob/main/node/bin/src/batcher/mod.rs)
 
-In the [direct zkSYS design](./zksys.mdx#follow-an-application-transaction), an Edgechain publishes the full blobs on Core. Its batch settles directly on NEVM, Syscoin’s L1 smart contract layer. The batch commitment binds the blob IDs **in order**. Swapping two distinct IDs changes the commitment even when each blob matches its own ID. Check [network status](../intro/status.mdx) for the route and verifier used by a particular deployment.
+In the [direct zkSYS design](./zksys.mdx#follow-an-application-transaction), an Edgechain publishes the full blobs on Core. Its batch settles directly on NEVM, Syscoin’s L1 smart contract layer. The batch commitment binds the blob IDs **in order**. Swapping two distinct IDs changes the commitment even when each blob matches its own ID. Check [network status](../intro/status.mdx) for availability and [identify the verifier](../reference/zksys.mdx#verify-settlement-on-syscoin) for your deployment.
 
 <figure className="batch-path" aria-label="One batch, two checks">
   <div className="batch-stage">

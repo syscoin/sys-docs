@@ -4,9 +4,9 @@ sidebar_position: 0
 description: How Bitcoin merge mining, Core, NEVM, and zkSYS execution and settlement fit together.
 ---
 
-Syscoin Core validates UTXO transactions, checks data publications, and enforces ChainLocks. NEVM runs Ethereum-compatible contracts. Core blocks commit to their corresponding NEVM blocks, so both layers follow the same canonical history. [Core and NEVM](./core.mdx)
+Syscoin has one base layer (L1) with two parts. **Core** tracks spendable outputs, checks published data and enforces finality through ChainLocks. **NEVM** runs Ethereum-compatible contracts. Each Core block identifies its corresponding NEVM block, so both follow the same history. [Core and NEVM](./core.mdx)
 
-zkSYS adds execution chains called **Edgechains**. An Edgechain executes transactions and publishes batch data to Core. In the direct settlement design, a contract on NEVM checks a proof for the whole batch. Applications share the cost of verification across the transactions they include. Each full node can check the result without executing every order. [zkSYS architecture](./zksys.mdx) · [Network status](../intro/status.mdx)
+zkSYS adds execution chains called **Edgechains**. An Edgechain executes transactions and publishes batch data to Core. In the direct settlement design, a contract on NEVM checks a proof for the whole batch. Applications share the cost of verification across the transactions they include. Nodes can check the result without repeating every application transaction. [zkSYS architecture](./zksys.mdx) · [Network status](../intro/status.mdx)
 
 ## Where one zkSYS batch goes
 
@@ -41,11 +41,12 @@ zkSYS adds execution chains called **Edgechains**. An Edgechain executes transac
 
 | To check… | Look up |
 | --- | --- |
-| Whether the application processed the transaction | The Edgechain receipt and event logs. |
+| Whether the application processed the transaction | The [Edgechain receipt and event logs](../reference/zksys.mdx#check-a-transaction-receipt). |
 | Which data was published | The Core publication and matching blob digests. After expiry, retrieve the bytes from an archive. [Verify a blob](../reference/zksys.mdx#read-a-core-blob) |
-| Whether Core finalized the publication | The accepted ChainLock and the publication block's ancestry. [ChainLocks](./core.mdx#what-survives-a-finality-outage) |
-| Whether the batch settled | The batch execution event and accepted proof on NEVM. Match the chain, batch, expected inputs and verifier. [Check the settlement](./zksys.mdx#follow-an-application-transaction) |
-| Whether a cross-chain transfer completed | The execution record on the destination chain. [zkSYS transaction lifecycle](./zksys.mdx#follow-an-application-transaction) |
+| Whether Core finalized the publication | The accepted ChainLock and the publication block's ancestry. [ChainLock coverage](./core.mdx#proof-of-work-and-finality) |
+| Whether the batch settled | The batch execution event and accepted proof on NEVM. Match the chain, batch, expected inputs and verifier. [Check the settlement](../reference/zksys.mdx#verify-settlement-on-syscoin) |
+| Whether the settlement is final | Match the NEVM execution block to its Core anchor. A [ChainLock](../reference/core.mdx#chainlocks-and-sentry-node-status) must cover that anchor. A lock on the publication alone is insufficient. |
+| Whether a cross-chain transfer completed | The execution record on the destination chain. [Cross-chain messages](./zksys.mdx#sequencing-proving-and-recovery) |
 
 ## Why Core and zkSYS run at different speeds
 

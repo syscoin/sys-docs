@@ -7,7 +7,7 @@ sidebar_position: 4
 
 zkSYS runs Ethereum-compatible applications on chains called Edgechains. An Edgechain executes transactions and publishes its batch data to Syscoin Core. The direct settlement design lets a contract on NEVM check one proof for the batch. Core and NEVM form Syscoin’s base layer. Two applications can run in parallel while their users check both results against the same history.
 
-Check [network status](../intro/status.mdx) for the settlement contracts and verifier in use on a particular network.
+Check [network status](../intro/status.mdx) for availability. For a specific batch, identify the deployment’s settlement contract and verifier before you [check the receipt](../reference/zksys.mdx#check-a-transaction-receipt).
 
 ## What zkSYS uses from each layer
 
@@ -23,7 +23,7 @@ Check [network status](../intro/status.mdx) for the settlement contracts and ver
 <figure className="batch-path" aria-label="Compare a batch with the proof presented to the verifier">
   <div className="batch-stage">
     <strong>Your order is in batch 24</strong>
-    <p>Both proofs below are valid for their own batches. Which one can settle yours?</p>
+    <p>Both proofs are valid for their own batches. Which one matches yours?</p>
   </div>
   <div className="batch-branches">
     <div className="batch-branch">
@@ -38,8 +38,8 @@ Check [network status](../intro/status.mdx) for the settlement contracts and ver
   </div>
   <div className="batch-stage batch-join" role="status" aria-atomic="true">
     <div className="proof-match">
-      <strong>Match · Batch 24 can settle</strong>
-      <p>NEVM checks the proof against the expected batch. Next, check that a ChainLock covers the settlement.</p>
+      <strong>Match · Batch 24</strong>
+      <p>NEVM can accept this proof. Check that the contract executed batch 24, then check finality on Core.</p>
     </div>
     <div className="proof-mismatch">
       <strong>Mismatch · Settlement rejected</strong>
@@ -60,7 +60,7 @@ The GKR protocol reduces a claim about a computation to checks on its circuit la
 
 ## How to verify settlement
 
-Check the contract address and verifier configuration for the network you use. Match the verified public inputs to the expected program, chain, batch and data commitment. Then check the execution event on NEVM. A transaction receipt alone tells you that the call ran. [Network status](../intro/status.mdx)
+Check the contract address and verifier configuration for the network you use. Match the verified public inputs to the expected program, chain, batch and data commitment. Then check the execution event on NEVM. A successful application receipt alone cannot establish settlement. [Find the batch and check its settlement](../reference/zksys.mdx#trace-a-public-testnet-transaction)
 
 ## How to check the batch data
 

@@ -48,7 +48,7 @@ syscoin-cli getblockheader "$tip"
 | Deploy a Solidity contract on Tanenbaum | [Foundry](https://docs.syscoin.org/docs/dev-resources/nevm/foundry) · [Hardhat](https://docs.syscoin.org/docs/dev-resources/nevm/hardhat) |
 | Check an unconfirmed Syscoin Platform Token payment | [Z-DAG status codes](https://docs.syscoin.org/docs/dev-resources/sys/z-dag) · [Local Core commands](https://docs.syscoin.org/docs/reference/core#z-dag-status) |
 | Retrieve a blob and verify its BLAKE2s digest | [Read and hash a Core blob](https://docs.syscoin.org/docs/reference/zksys#read-a-core-blob) |
-| Verify direct settlement | [Match a zkSYS proof to the expected batch on NEVM](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) |
+| Verify direct settlement | [Check the batch, proof, execution and finality](https://docs.syscoin.org/docs/reference/zksys#verify-settlement-on-syscoin) · [Compare two proofs](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) |
 | Check a transaction | [Read a zkSYS receipt and identify the settlement evidence](https://docs.syscoin.org/docs/reference/zksys#check-a-transaction-receipt) |
 | Check which features are live on the selected network | [Network status](https://docs.syscoin.org/docs/intro/status) · [Protocol glossary](https://docs.syscoin.org/docs/reference/glossary) · [Research and specifications](https://docs.syscoin.org/docs/reference/research) |
 | Inspect a funding proposal, vote, or treasury payment | [Governance commands](https://docs.syscoin.org/docs/guides/governance#inspect-proposals-and-the-schedule) · [Dynamic budget and payout example](https://docs.syscoin.org/docs/governance/dynamic-governance) |
@@ -291,11 +291,13 @@ For raw REST calls, use the [Blockbook API reference](https://docs.syscoin.org/d
 
 [Canonical page](https://docs.syscoin.org/docs/intro/nutshell)
 
-Syscoin is a Bitcoin-merge-mined blockchain. **Syscoin Core** processes SYS and UTXO asset transfers, accepts data publications, and enforces ChainLocks. **NEVM** runs Ethereum-compatible smart contracts. Core and NEVM run on mainnet. **zkSYS Genesis** is a public testnet for applications that execute on a separate chain and settle batches back to Syscoin. [Network status](https://docs.syscoin.org/docs/intro/status) · [System architecture](https://docs.syscoin.org/docs/architecture/overview)
+Syscoin is a blockchain for payments and smart contracts. A mining pool can secure both Bitcoin and Syscoin with the same work. Each Syscoin node checks the rules for itself.
+
+On mainnet, **Syscoin Core** tracks spendable outputs, publishes data and enforces finality. **NEVM** runs Ethereum-compatible contracts. Both share one history. **zkSYS** lets applications run on separate chains and combine many transactions into one batch. Genesis is the public zkSYS testnet. [Network status](https://docs.syscoin.org/docs/intro/status) · [System architecture](https://docs.syscoin.org/docs/architecture/overview)
 
 ### Mission
 
-People can share a budget, trade or delegate work to software without putting one participant in charge of the record. Syscoin uses work from Bitcoin miners and lets each node check the rules for itself. Applications can handle many transactions together and submit a proof of the result.
+People can share a budget, trade or delegate work to software without putting one participant in charge of the record. For example, two labs can agree on a spending limit for an agent. Each lab can check the payment even if the agent goes offline.
 
 [Syscoin governance](https://docs.syscoin.org/docs/governance/overview) · [Humans, AI, and shared resources](https://docs.syscoin.org/docs/intro/human-and-ai)
 
@@ -310,7 +312,7 @@ People can share a budget, trade or delegate work to software without putting on
 
 [Canonical page](https://docs.syscoin.org/docs/intro/status)
 
-Syscoin Core and NEVM share one settlement history. Check the network, contract addresses and verifier before relying on a batch.
+Syscoin Core and NEVM share one settlement history. A zkSYS receipt shows execution on an application chain. To check [direct settlement on NEVM](https://docs.syscoin.org/docs/reference/zksys#verify-settlement-on-syscoin), you also need the deployment’s contract addresses and verifier configuration.
 
 ### Mainnet and testnets
 
@@ -319,7 +321,7 @@ Syscoin Core and NEVM share one settlement history. Check the network, contract 
 | **Syscoin Core mainnet** | SYS and UTXO assets, Bitcoin merge mining, BLS ChainLocks, and Proof of Data Availability (PoDA). | [Core releases](https://github.com/syscoin/syscoin/releases) · [Core RPC](https://docs.syscoin.org/docs/reference/core) · [Mainnet Blockbook](https://blockbook.syscoin.org/) |
 | **Syscoin NEVM mainnet** | Ethereum-compatible contracts on chain ID **57**. Ordinary accounts use secp256k1 signatures. | [NEVM RPC and wallet settings](https://docs.syscoin.org/docs/reference/nevm#endpoints-and-wallet-settings) · [Mainnet explorer](https://explorer.syscoin.org/) |
 | **Tanenbaum testnet** | Core testnet and Tanenbaum NEVM on chain ID **5700**. | [Testnet Core setup](https://docs.syscoin.org/docs/dev-resources/sys/testnet) · [Tanenbaum explorer](https://explorer.tanenbaum.io/) |
-| **zkSYS Genesis testnet** | zkSYS application execution on chain ID **57057**. Verify the settlement contract for the batch you are checking. | [Genesis quickstart](https://docs.syscoin.org/docs/reference/zksys#start-on-zksys-genesis) · [Genesis explorer](https://explorer-zk.tanenbaum.io/) |
+| **zkSYS Genesis testnet** | zkSYS application execution on chain ID **57057**. Verify the settlement contract for the batch you are checking. | [Genesis quickstart](https://docs.syscoin.org/docs/reference/zksys#start-on-zksys-genesis) · [Genesis explorer](https://explorer-zk.tanenbaum.io/) · [Check a receipt](https://docs.syscoin.org/docs/reference/zksys#check-a-transaction-receipt) |
 
 ### Development and research
 

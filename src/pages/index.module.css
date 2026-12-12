@@ -31,6 +31,9 @@
 }
 
 .hero .status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1.25rem;
   border-inline-start: 2px solid var(--sys-line);
   padding-inline-start: .8rem;
   margin: 1.2rem 0 0;
@@ -176,6 +179,13 @@
   .hero h1 { font-size: clamp(2.3rem, 10vw, 3.5rem); }
   .hero .action { padding-inline: .75rem; font-size: .95rem; }
   .layer { padding: .55rem; }
-  .blockLink { max-width: 3.5rem; }
+  .layers { grid-template-columns: 1fr; }
+  .blockLink {
+    justify-self: center;
+    max-width: none;
+    border-inline-start: 1px solid var(--sys-accent);
+    padding: .45rem .6rem;
+  }
+  .blockLink::after { display: none; }
   .reading { padding-bottom: 2.75rem; }
 }

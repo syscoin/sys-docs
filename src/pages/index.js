@@ -6,6 +6,16 @@ import styles from './index.module.css';
 
 const guides = [
   {
+    title: 'Understand Syscoin',
+    description: 'Follow one payment from the first receipt to a final record.',
+    href: '/docs/intro/nutshell',
+  },
+  {
+    title: 'Choose where to build',
+    description: 'Compare a native payment, a contract on NEVM and an application on zkSYS.',
+    href: '/docs/intro/syscoin-what',
+  },
+  {
     title: 'Run a node',
     description: 'Find Core releases, network settings, and the NEVM client setup.',
     href: '/docs/guides/overview',
@@ -21,8 +31,8 @@ const guides = [
     href: '/docs/reference/overview',
   },
   {
-    title: 'Try zkSYS Genesis',
-    description: 'Get test gas, read a transaction receipt and check settlement on NEVM.',
+    title: 'Try zkSYS Genesis testnet',
+    description: 'Get test gas and read a receipt. Learn what else you need to check settlement on NEVM.',
     href: '/docs/reference/zksys#start-on-zksys-genesis',
   },
 ];
@@ -35,16 +45,16 @@ export default function Home() {
         <header className={styles.hero}>
           <div className={styles.heroText}>
             <h1>Syscoin documentation</h1>
-            <p>Syscoin Core is a Bitcoin-merge-mined blockchain for SYS, UTXO assets, and data publication. NEVM runs Ethereum-compatible contracts on the same network.</p>
+            <p>Syscoin is a blockchain for payments and smart contracts. Bitcoin miners can secure it with the same work they use to mine Bitcoin. Syscoin nodes check every block against their own rules.</p>
             <div className={styles.actions}>
               <Link className={`${styles.action} ${styles.primary}`} to="/docs/architecture/overview">See the architecture</Link>
               <Link className={styles.action} to="/docs/reference/overview">Developer reference</Link>
             </div>
-            <p className={styles.status}>zkSYS Genesis is a public testnet. <Link to="/docs/intro/status">Network status</Link></p>
+            <p className={styles.status}><Link to="/docs/architecture/zksys">How zkSYS scales execution</Link><Link to="/docs/intro/status">Network status</Link></p>
           </div>
           <figure className={styles.map} aria-label="How Bitcoin mining, Syscoin Core, and NEVM relate">
             <div className={styles.mining}>
-              <strong>Bitcoin mining pools</strong>
+              <strong><Link to="/docs/architecture/core#what-bitcoin-merge-mining-contributes">Bitcoin mining pools</Link></strong>
               <span>Participating pools reuse SHA-256 work</span>
             </div>
             <div className={styles.miningLink} aria-hidden="true" />
@@ -53,11 +63,11 @@ export default function Home() {
               <div className={styles.layers}>
                 <div className={styles.layer}>
                   <Link to="/docs/architecture/core">Core</Link>
-                  <span>UTXOs, data publication, and ChainLocks</span>
+                  <span>Payments, data publication and finality</span>
                 </div>
                 <div className={styles.blockLink}><span>Linked blocks</span></div>
                 <div className={styles.layer}>
-                  <Link to="/docs/reference/nevm">NEVM</Link>
+                  <Link to="/docs/tech/nevm">NEVM</Link>
                   <span>Ethereum-compatible contracts</span>
                 </div>
               </div>

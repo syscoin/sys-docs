@@ -52,6 +52,39 @@
 .markdown table { width: 100%; }
 .markdown table td, .markdown table th { vertical-align: top; }
 .markdown img { border-radius: .5rem; }
+
+@media (max-width: 620px) {
+  .markdown table :is(td, th) { padding: .6rem; overflow-wrap: anywhere; }
+  .markdown .stack-on-phone thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .markdown .stack-on-phone :is(tbody, tr, td) { display: block; }
+  .markdown .stack-on-phone tbody tr {
+    background: var(--sys-panel);
+    border: 1px solid var(--sys-line);
+    border-radius: .55rem;
+    padding: .85rem;
+  }
+  .markdown .stack-on-phone tr + tr { margin-top: .75rem; }
+  .markdown .stack-on-phone td {
+    border: none;
+    padding: 0;
+    text-align: left;
+  }
+  .markdown .stack-on-phone td + td { margin-top: .6rem; }
+  .markdown .stack-on-phone td::before {
+    content: attr(data-column);
+    content: attr(data-column) / "";
+    display: block;
+    color: var(--sys-muted);
+    font-size: .84rem;
+    font-weight: 600;
+  }
+}
 .markdown .editorial-plate { margin: 1.25rem 0 1.75rem; }
 .editorial-plate p { margin: 0; }
 .editorial-plate img { display: block; width: 100%; height: auto; }

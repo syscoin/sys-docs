@@ -4,11 +4,13 @@ sidebar_position: 1
 description: What Syscoin Core and NEVM do, how Bitcoin merge mining works, and where zkSYS fits.
 ---
 
-Syscoin is a Bitcoin-merge-mined blockchain. **Syscoin Core** processes SYS and UTXO asset transfers, accepts data publications, and enforces ChainLocks. **NEVM** runs Ethereum-compatible smart contracts. Core and NEVM run on mainnet. **zkSYS Genesis** is a public testnet for applications that execute on a separate chain and settle batches back to Syscoin. [Network status](./status.mdx) · [System architecture](../architecture/overview.mdx)
+Syscoin is a blockchain for payments and smart contracts. A mining pool can secure both Bitcoin and Syscoin with the same work. Each Syscoin node checks the rules for itself.
+
+On mainnet, **Syscoin Core** tracks spendable outputs, publishes data and enforces finality. **NEVM** runs Ethereum-compatible contracts. Both share one history. **zkSYS** lets applications run on separate chains and combine many transactions into one batch. Genesis is the public zkSYS testnet. [Network status](./status.mdx) · [System architecture](../architecture/overview.mdx)
 
 ## Mission
 
-People can share a budget, trade or delegate work to software without putting one participant in charge of the record. Syscoin uses work from Bitcoin miners and lets each node check the rules for itself. Applications can handle many transactions together and submit a proof of the result.
+People can share a budget, trade or delegate work to software without putting one participant in charge of the record. For example, two labs can agree on a spending limit for an agent. Each lab can check the payment even if the agent goes offline.
 
 [Syscoin governance](../governance/overview.mdx) · [Humans, AI, and shared resources](./human-and-ai.mdx)
 
@@ -25,7 +27,16 @@ A participating mining pool can reuse the same SHA-256 work to compete for rewar
 
 ## Follow the payment
 
-A zkSYS wallet receives a receipt when the application processes a payment. The application publishes its batch data on Core. A contract on NEVM verifies the batch proof and records the result. Once a ChainLock covers the Core block anchoring that settlement, nodes reject any competing history that omits it. [Follow the batch](../architecture/overview.mdx#where-one-zksys-batch-goes) · [Check a receipt](../reference/zksys.mdx#check-a-transaction-receipt)
+Suppose the labs set aside 100 SYS for a public survey. Their agent books a telescope for 80 SYS. How can either lab check where the money went?
+
+1. **Execution.** A receipt on zkSYS shows the booking and payment. The labs check that the fund has 20 SYS left.
+2. **Publication.** The transaction joins batch 24. The batcher publishes the data on Core so both labs can check the same bytes.
+3. **Settlement.** In the direct settlement design, a contract on NEVM checks a proof for batch 24 and records the result. One proof covers many transactions.
+4. **Finality.** Once a ChainLock covers the Core block anchoring the settlement, nodes reject any competing history that omits it.
+
+The payment can be final even if clouds spoiled the observation. The labs still need [evidence of what happened at the telescope](./human-and-ai.mdx#what-counts-as-a-truth-state).
+
+[Follow the batch](../architecture/overview.mdx#where-one-zksys-batch-goes) · [Check a receipt](../reference/zksys.mdx#check-a-transaction-receipt)
 
 ## Where the other pieces fit
 
