@@ -8,22 +8,28 @@ const site = new URL(baseUrl, url);
 const pages = [
   {route: 'docs/reference/overview'},
   {route: 'docs/reference/zksys', before: '## Inspect issuance and gas credit'},
+  {route: 'docs/architecture/native-proofs'},
+  {route: 'docs/architecture/core', from: '## Proof of work and finality', before: '## Choosing the right record for a transaction'},
+  {route: 'docs/architecture/zksys', from: '## SYS collateral, issuance, and gas', before: '## Wallets and post-quantum account authorization'},
+  {route: 'docs/architecture/modular-alignment', from: '## Who gets paid for a proved batch?'},
   {route: 'docs/reference/nevm'},
   {route: 'docs/dev-resources/documentation/javascript-sdk-ref/syscoinjs'},
   {route: 'docs/intro/nutshell', before: '## Where the other pieces fit'},
   {route: 'docs/intro/status'},
 ];
 
-function renderPage({route, before}) {
+function renderPage({route, from, before}) {
   const source = readFileSync(path.join(root, route + '.mdx'), 'utf8');
   const [, frontMatter, body] = source.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
   const [, title] = frontMatter.match(/^title: (.+)$/m);
   const page = new URL(route, site);
-  const lines = body.trim().split(/\r?\n/);
+  // Keep the explanation and examples, omit diagram source in the text guide.
+  const lines = body.replace(/^```mermaid\r?\n[\s\S]*?^```\s*$/gm, '').trim().split(/\r?\n/);
+  const start = from ? lines.indexOf(from) : 0;
   const end = before ? lines.indexOf(before) : lines.length;
-  if (end < 0) throw new Error('Missing export boundary in ' + route + ': ' + before);
+  if (start < 0 || end <= start) throw new Error('Invalid export boundaries in ' + route);
   let inCodeBlock = false;
-  const markdown = lines.slice(0, end).map((line) => {
+  const markdown = lines.slice(start, end).map((line) => {
     if (line.startsWith('```')) {
       inCodeBlock = !inCodeBlock;
       return line;
@@ -51,11 +57,11 @@ function renderPage({route, before}) {
 
 const output = [
   '# Syscoin developer and agent reference',
-  '> Public RPC endpoints, UTXO transaction tools, and network status for Syscoin Core, NEVM and zkSYS.',
+  '> RPC endpoints, native proof checks, ChainLock finality, zkSYS rewards and network status for developers and agents.',
   [
     `Check [deployment status](${new URL('docs/intro/status', site)}) before interpreting a receipt.`,
-    `[Direct zkSYS settlement](${new URL('docs/architecture/zksys#follow-an-application-transaction', site)}) verifies the application batch on NEVM.`,
-    `Check [native spend authorization](${new URL('docs/architecture/post-quantum#native-spending', site)}), the batch verifier and [ChainLock coverage](${new URL('docs/architecture/post-quantum#what-a-full-node-verifies', site)}) separately.`,
+    `[Direct zkSYS settlement](${new URL('docs/architecture/zksys#follow-an-application-transaction', site)}) records the application result on NEVM.`,
+    `Check [native spend authorization](${new URL('docs/architecture/post-quantum#native-spending', site)}), the batch verifier and [ChainLock coverage](${new URL('docs/architecture/core#proof-of-work-and-finality', site)}) separately.`,
   ].join(' '),
   ...pages.map(renderPage),
 ].join('\n\n') + '\n';

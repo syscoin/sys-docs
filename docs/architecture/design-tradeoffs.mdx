@@ -28,12 +28,12 @@ Suppose two Edgechains each produce one full **2 MiB encoded blob**. Together th
   </div>
   <div className="batch-stage batch-join">
     <strong>Shared capacity on Syscoin</strong>
-    <p>Core receives all 4 MiB. NEVM checks two proofs against commitments that bind the corresponding IDs.</p>
+    <p>Core receives 4 MiB of data and checks both proofs. NEVM matches each receipt to its batch.</p>
   </div>
   <figcaption>Execution scales across markets. Both still compete for publication bandwidth and settlement capacity.</figcaption>
 </figure>
 
-The settlement contract checks each batch proof against its expected commitment. A reader replaying both chains still needs both payloads. [Direct settlement checks](./zksys.mdx#follow-an-application-transaction)
+The settlement contract checks that each [proof receipt](./native-proofs.mdx) matches its expected program and batch. A reader replaying both chains still needs both payloads. [Direct settlement checks](./zksys.mdx#follow-an-application-transaction)
 
 ## Who pays for each design choice?
 
@@ -41,7 +41,7 @@ The settlement contract checks each batch proof against its expected commitment.
 | --- | --- | --- |
 | **Slower Core cadence with direct PQ checks** | Full nodes verify Sentry authorization and the scheduled signatures themselves. ChainLock validation has no recursive proof or prover dependency. | A complete certificate carries about 1 MB of signatures and authentication material. Quorum safety, signer state, timely relay, and the durable finality boundary still matter. [Signature checks and wire size](./post-quantum.mdx#what-a-full-node-verifies) |
 | **Full retrieval and hash-based DA** | A reader can obtain the complete bytes and recompute their content hash. A reader can check a recent Core publication independently of the NEVM settlement transaction. | Blob bandwidth rises with the payload. Nodes need to keep up in the live window and archival readers need retained data. A local fetch establishes local access at that time. [DA lifecycle](./data-availability.mdx) |
-| **Compact commitments and validity proofs** | Each Edgechain can supply its own execution and proving resources. Its full payload travels to Core. A contract on NEVM checks the proof against the batch commitment. | Proof verification uses shared NEVM gas. The deployment needs sound verifiers, reachable data and operators able to submit batches. [Batch settlement](./zksys.mdx#follow-an-application-transaction) |
+| **Compact commitments and validity proofs** | Each Edgechain can supply its own execution and proving resources. Its full payload travels to Core. Core verifies the proof and NEVM checks its receipt. | Live nodes spend bandwidth and CPU on proofs. Contract execution still costs NEVM gas. The deployment needs sound verifiers, reachable data and operators able to submit batches. [Batch settlement](./zksys.mdx#follow-an-application-transaction) |
 | **Local governance and SYS-linked issuance** | Separate chains can adopt their own operating rules and pay for specialized work. zkSYS connects issuance to SYS stake and eligible collateral, with a native SYS fee path and optional zkSYS gas credit. | Reward concentration, operator entry and replacement, sequencer discretion, upgrade keys, and claim rules determine how much independence that produces. [Enshrine or align?](./modular-alignment.mdx) |
 
 ## Why check work before downloading bytes?

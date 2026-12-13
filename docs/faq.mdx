@@ -9,7 +9,7 @@ For an Ethereum-compatible app or wallet, use NEVM mainnet (chain ID **57**), Ta
 
 ## What is the difference between PoDA and storing data forever?
 
-Syscoin Core checks the full blob when it validates a fresh publication. The block commits to the blob's digest. A node syncing old history can validate the commitment after Core's payload requirement expires. If your application needs the data later, keep an archive and check recovered bytes against the digest. [Publication, retention, and replay](./architecture/data-availability.mdx#retention-and-replay)
+Syscoin Core checks the full blob when it validates a fresh publication. The block commits to the blob's digest. Under the [native proof rules](./architecture/native-proofs.mdx#historical-sync), a new node can skip old bytes once it verifies finality on that history. Rechecking a proof independently requires the proof bytes. If your application needs the data later, keep an archive and check recovered bytes against the digest. [Publication, retention, and replay](./architecture/data-availability.mdx#retention-and-replay)
 
 ## Which post-quantum features are deployed?
 

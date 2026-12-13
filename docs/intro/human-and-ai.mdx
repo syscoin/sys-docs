@@ -34,7 +34,7 @@ A signed revocation takes effect when the application processes it. If a sequenc
 
 ## Where Syscoin fits
 
-In this example, the contract runs on a zkSYS Edgechain. The booking and the 80 SYS payment enter batch 24. The batcher publishes its data on Core. In the [direct settlement design](../architecture/zksys.mdx#follow-an-application-transaction), a contract on NEVM checks the proof for batch 24 and records the result. Once a ChainLock covers that settlement, both labs can verify the payment even if the agent disappears.
+In this example, the contract runs on a zkSYS Edgechain. The booking and the 80 SYS payment enter batch 24. The batcher publishes its data on Core. In the [direct settlement design](../architecture/zksys.mdx#follow-an-application-transaction), Core checks the proof. A contract on NEVM matches the receipt to batch 24 and records the result. Once a ChainLock covers that settlement, both labs can verify the payment even if the agent disappears.
 
 To audit a booking, keep the batch data and an authenticated starting state for at least the dispute period. The proof establishes how the contract applied its rule. Checking whether the telescope delivered the promised observations still takes independent evidence. [System architecture](../architecture/overview.mdx) · [What to retain](../architecture/data-availability.mdx#what-can-someone-verify-a-week-later)
 

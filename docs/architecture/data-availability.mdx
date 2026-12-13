@@ -23,7 +23,7 @@ In the [direct zkSYS design](./zksys.mdx#follow-an-application-transaction), an 
     </div>
     <div className="batch-branch">
       <strong>NEVM</strong>
-      <p>Checks the proof against a commitment to IDs A, B and C.</p>
+      <p>Matches Core’s proof receipt to the batch that names A, B and C.</p>
     </div>
   </div>
   <div className="batch-stage batch-join">
@@ -85,13 +85,16 @@ Take a block with 32 publications of 2 MiB each. A peer that already has all 32 
 | Availability lookup | Local Core blob metadata, or the configured PoDA archive response | A source reports the blob. Retrieve and hash the bytes when the application needs independent integrity verification. |
 | Publication and finality | Canonical Core block containing the publication, with the required confirmations or ChainLock | The publication satisfies a specified settlement policy. |
 | NEVM membership | The `0x63` precompile returns the exact 32-byte digest | NEVM recognizes the digest as registered. The rules for expiry depend on the deployment. |
-| Execution validity | A settlement proof accepted by the active verifier for the expected batch | The verifier accepted a particular state transition under its configured proof system. |
+| Execution validity | A native proof receipt matching the expected program and batch statement | Core verified the proof. [Check NEVM execution separately](./native-proofs.mdx#what-nevm-verifies). |
 
 A `getnevmblobdata` query with `getdata=false` returns metadata. To verify a payload, [retrieve the bytes](../reference/zksys.mdx#read-a-core-blob) and recompute the digest. To check finality, identify the publication’s block and verify its place in the locked history.
 
 ## Retention and replay
 
-Core compares a block’s median time past (MTP) with the node’s adjusted current time to decide whether it needs the blob bytes. A *sidecar* is the blob payload supplied with the transaction that commits to its digest. [Core validation rules](https://github.com/syscoin/syscoin/blob/master/src/validation.cpp) · [Time constants](https://github.com/syscoin/syscoin/blob/master/src/primitives/transaction.h)
+A *sidecar* carries the bytes for a publication. Follow the rules active at the carrier block’s height.
+
+- **Native proof integration.** Core uses same-branch block times for both ordinary data and proofs. Missing old bytes can leave sync pending until the node checks them or authenticates the exact finalized history. See [native proofs and historical sync](./native-proofs.mdx#historical-sync).
+- **Ordinary PoDA before native activation.** The table below uses the node’s adjusted current time minus the publication block’s median time past (MTP). [Core validation rules](https://github.com/syscoin/syscoin/blob/master/src/validation.cpp) · [Time constants](https://github.com/syscoin/syscoin/blob/master/src/primitives/transaction.h)
 
 | Age of the block by that clock | Sidecar rule |
 | --- | --- |
@@ -103,7 +106,7 @@ At the 150-second mainnet block target, a sustained 64 MiB per block would avera
 
 ### Why a ChainLock changes when Core can delete bytes
 
-On mainnet, Core can prune the stored blob and metadata when the last accepted ChainLock’s block MTP is more than six hours after the blob’s recorded MTP. Until the threshold is locked in, a reorganization may move the tip back into the lookup window. Tanenbaum can also prune on a database flush using the active tip’s MTP. [Mainnet ChainLock pruning](https://github.com/syscoin/syscoin/blob/master/src/llmq/quorums_chainlocks.cpp) · [Pruning and testnet flush](https://github.com/syscoin/syscoin/blob/master/src/services/nevmconsensus.cpp)
+Under the ordinary mainnet rules, Core can prune the stored blob and metadata when the last accepted ChainLock’s block MTP is more than six hours after the blob’s recorded MTP. Until the threshold is locked in, a reorganization may move the tip back into the lookup window. Tanenbaum can also prune on a database flush using the active tip’s MTP. [Mainnet ChainLock pruning](https://github.com/syscoin/syscoin/blob/master/src/llmq/quorums_chainlocks.cpp) · [Pruning and testnet flush](https://github.com/syscoin/syscoin/blob/master/src/services/nevmconsensus.cpp)
 
 A node using tip-based expiry stops serving a blob through `getnevmblobdata` once the **active tip’s MTP** passes the six-hour boundary, even while the bytes remain on disk.
 
@@ -117,7 +120,8 @@ Keep the evidence needed for the application’s retention period. Core’s live
 
 | What you need to verify | What to retain |
 | --- | --- |
-| Which batch settled? | The settlement transaction and enough context to check the chain, batch commitment, deployed verifier, and submitted proof. [Settlement checks](./zksys.mdx#follow-an-application-transaction) |
+| Can I verify the proof again? | Save the native proof sidecar, typed receipt, program identity and expected statement. [Repeat the proof check](./native-proofs.mdx#replay) |
+| Which batch settled? | The settlement transaction and enough context to check the chain, batch commitment, verifier, execution event and finality. [Settlement checks](./zksys.mdx#follow-an-application-transaction) |
 | What data did the batch publish? | The original Core block hash and transaction ID, the ordered digests, and the encoded blobs. Hash each blob, reassemble them in order, and check the batch commitment. [Batch encoding and commitment](https://github.com/syscoin/zksync-os-server/blob/main/lib/batch_types/src/batch_info.rs) |
 | Can another operator replay the blocks? | A known prior state and canonical history, plus transaction inputs, block context, protocol version, and any forced preimages from the block replay archive. [Replay archive](https://github.com/syscoin/zksync-os-server/blob/main/lib/replay_archive/README.md) |
 

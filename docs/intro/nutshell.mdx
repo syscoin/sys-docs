@@ -20,7 +20,7 @@ How can both labs check the result without relying on the booking service? This 
 
 1. **Execution.** The app gives the labs a receipt for 80 SYS. They can check the recipient and balance. The app groups the payment with others in batch 24.
 2. **Publication.** The app publishes the batch data on **Syscoin Core**. Either lab can save a copy and check it later against the digital fingerprint on the chain.
-3. **Settlement.** A contract on **NEVM**, Syscoin’s smart contract layer, checks a zero-knowledge proof for batch 24. The proof lets it verify that the app followed the rules without repeating every payment. A proof for batch 25 fails this check.
+3. **Settlement.** Core checks a zero-knowledge proof that the app followed its rules. A contract on **NEVM**, Syscoin’s smart contract layer, matches [the proof receipt](../architecture/native-proofs.mdx) to batch 24. A receipt for batch 25 fails this check.
 4. **Finality.** The result belongs to a block, one entry in the chain’s history. Once a **ChainLock** covers that block on Core, computers checking the chain reject any competing history that leaves it out.
 
 The payment can be final even if clouds spoiled the observation. The labs still need [evidence of what happened at the telescope](./human-and-ai.mdx#what-counts-as-a-truth-state).
@@ -36,7 +36,7 @@ Mining requires computing power. With **merge mining**, miners can reuse the wor
 ## Current Research & Development
 
 - **Post-quantum ChainLocks.** SLH-DSA authenticates Sentry operators, and WOTS+ keys sign scheduled ChainLock votes. [Certificate verification](../architecture/post-quantum.mdx#what-a-full-node-verifies)
-- **zkSYS.** An Edgechain executes application transactions and publishes batch data to Core. In the direct settlement design, a contract on NEVM verifies the proof for that batch. [zkSYS architecture](../architecture/zksys.mdx) · [Genesis quickstart](../reference/zksys.mdx#start-on-zksys-genesis)
+- **zkSYS.** An Edgechain executes application transactions and publishes batch data to Core. In the direct settlement design, Core checks the proof and a contract on NEVM matches the receipt to that batch. [zkSYS architecture](../architecture/zksys.mdx) · [Genesis quickstart](../reference/zksys.mdx#start-on-zksys-genesis)
 - **Spending keys.** A [native Core payment](../architecture/post-quantum.mdx#native-spending) can require a hash-based signature under the upgrade rules. The zkSYS Frame account design replaces the exposed key after authorization. [Account validation and key rotation](../architecture/zksys.mdx#wallets-and-post-quantum-account-authorization)
 - **Bitcoin bridge.** The proposed bridge uses Syscoin block references recorded in Bitcoin coinbases to detect conflicting histories during a withdrawal. [Bitcoin bridge research](../architecture/bitcoin-bridge.mdx)
 
