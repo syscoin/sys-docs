@@ -71,6 +71,8 @@ Core accepts a Keccak-256 digest or a BLAKE2s-256 digest. The typed BLAKE2s form
 
 To verify the commitment, fetch the complete blob and recompute its digest. A Core block can carry up to **32 blobs of 2 MiB each**, for a total of **64 MiB**. The zkSYS batch encoder also limits a batch to 32 blobs. Its 31-byte length prefix leaves **67,108,833 application bytes** at that limit. [BLAKE2 specification](https://www.rfc-editor.org/rfc/rfc7693) · [Core size limits](https://github.com/syscoin/syscoin/blob/master/src/primitives/transaction.h) · [zkSYS batch limits](https://github.com/syscoin/zksync-os-server/blob/main/lib/batch_types/src/batch_info.rs)
 
+In the [native proof integration](./native-proofs.mdx#capacity), proof publications consume slots in that same block budget. A batch that fills all 32 slots with data will need a different block for its proof. The 256-bit digest size specifies the output length. [Preimage and collision resistance](./post-quantum.mdx#security-levels) have different costs.
+
 ## How PoW and compact relay protect the data path
 
 Core nodes check a mined block’s header and AuxPoW before requesting the body on the headers-first path. Peers can announce a new block in compact form. A **six-byte short ID** identifies a transaction the receiving peer may already hold, while the transaction’s **32-byte PoDA digest** authenticates the full blob. For a recent publication, every validating node checks the full bytes. [Core header sync](./core.mdx#why-core-synchronizes-headers-first) · [Compact block reconstruction](https://github.com/syscoin/syscoin/blob/master/src/blockencodings.cpp) · [Blob validation](https://github.com/syscoin/syscoin/blob/master/src/validation.cpp)

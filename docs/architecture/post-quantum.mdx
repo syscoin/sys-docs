@@ -1,5 +1,5 @@
 ---
-title: Post-quantum ChainLocks
+title: Post-quantum payments and ChainLocks
 image: /img/social/pq-local-verification.jpg
 description: How Core checks hash-based payments, verifies Sentry signatures, finalizes blocks, and attests Bitcoin checkpoints.
 sidebar_position: 5
@@ -12,6 +12,25 @@ Post-quantum (PQ) ChainLocks use hash-based keys for Sentry operators. Each Core
 ## Why Core verifies the votes directly
 
 A full node can check all 801 signatures against the keys and rosters in its validated history. A complete certificate is about 1.04 MiB. Every fifth Core block height is eligible, or about 12½ minutes apart at the 150-second mainnet block target. That interval describes eligible heights. It does not guarantee a deadline for finality. A recursively aggregated certificate could use less bandwidth and would add a proof producer and a proof system to finality. [Block target](https://github.com/syscoin/syscoin/blob/master/src/kernel/chainparams.cpp) · [Recursive aggregation](./comparison.mdx#direct-verification-and-recursive-aggregation)
+
+## How to read the security numbers {#security-levels}
+
+A payment can sit unspent for years. When the owner spends it, the wallet discloses a public key and authorizes one particular action. The network then needs to settle which history includes that action. These stages answer different questions.
+
+| Object | Quantity | What it means |
+| --- | --- | --- |
+| Hidden spending key | 256-bit commitment | For a fresh, high-entropy target, generic preimage search takes about 2²⁵⁶ classical trials or 2¹²⁸ ideal quantum queries. This measures the commitment. Randomness, key generation and alternative authorization paths still matter. |
+| Revealed SHRINCS key | 128 classical bits | [SHRINCS](https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md) targets 128 classical and 64 quantum bits against signature forgery. This estimate assumes the signing policy, including state management, is followed. |
+| Published batch data | 256-bit digest | For an ideal 256-bit hash, the generic classical cost of finding a preimage is about 2²⁵⁶ trials. Finding any colliding pair takes about 2¹²⁸. The [availability rules](./data-availability.mdx#what-the-hash-commits-to) determine when nodes need the bytes. |
+| Computation | About 140 bits targeted | This is the project’s planning target for GKR and WHIR proof soundness. A bound for a component or a successful [proving run](./native-proofs.mdx#capacity) alone cannot establish a bound for the entire verifier. |
+
+The estimates protect different properties. They cannot be added together or read as a single quantum security rating. [Hash strength definitions](https://csrc.nist.gov/projects/hash-functions) · [BLAKE2s](https://www.rfc-editor.org/rfc/rfc7693)
+
+### From disclosure to finality
+
+Broadcasting a spend can reveal a public key before a miner includes it. After inclusion, proof of work protects the payment while a node waits for a valid ChainLock on that block or a descendant. Once the node accepts the lock, a conflicting history omitting the payment fails its chain selection rules. The public key remains visible. Reusing it for other funds would extend their exposure.
+
+**Check coverage, not a stopwatch.** The roughly 12½-minute target spacing between eligible heights says little about an individual payment’s wait. Inclusion time, signing lag, variable block intervals and quorum availability all matter. A delayed certificate can leave the payment waiting longer. [How a node admits a lock](./core.mdx#proof-of-work-and-finality)
 
 ## Which object does each cryptographic check protect?
 
@@ -27,13 +46,15 @@ A full node can check all 801 signatures against the keys and rosters in its val
 
 A wallet authorizes a payment. Sentries vote on the block history that contains it. These checks use different keys and activate separately.
 
-Core’s proposed pay-to-Merkle-root (P2MR) payment path is opt-in. The recipient chooses a spending policy when creating the address. The design supports `SLH-DSA-SHAKE-128s` and SHA-256 SHRINCS. SHRINCS has its own activation requirement. P2MR preparation alone does not enable it. Before funding an address, check [network status](../intro/status.mdx) and confirm that Core enforces the selected spending policy on that network.
+Core’s proposed pay-to-Merkle-root (P2MR) payment path is opt-in. The recipient chooses a spending policy when creating the address. The design supports `SLH-DSA-SHAKE-128s` and SHA-256 SHRINCS. In the [Core integration](https://github.com/syscoin/syscoin/pull/651), SHRINCS payment verification follows the preparation rules. A network can enforce spending checks before activating PQ ChainLocks. Before funding an address, check [network status](../intro/status.mdx) and confirm that Core enforces the selected spending policy on that network.
 
 | Stage | What protects the payment |
 | --- | --- |
 | Before spending | A fresh output contains a 256-bit commitment. The public key stays hidden unless it was revealed elsewhere. For one high-entropy target, generic preimage search costs about 2²⁵⁶ classical hash evaluations or 2¹²⁸ ideal Grover queries. |
 | While spending | The wallet reveals the public key, signature and opening of the commitment. Core checks that the opening matches the output and that the signature authorizes this transaction. The [SHRINCS draft](https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md) targets 128 classical and 64 quantum bits of forgery resistance. |
 | Once locked | A node that accepts a ChainLock covering the payment rejects histories that reverse it. The revealed key stays public. Use a fresh key for the next output to keep its public key hidden. |
+
+For a SHRINCS output, a script leaf commits to the network genesis hash and the public key. The output exposes only the Merkle root. Spending reveals the selected script and its opening. A wallet can move change to a fresh root. A [deployed zkSYS Frame account](./zksys.mdx#wallets-and-post-quantum-account-authorization) instead updates a commitment inside the account.
 
 An SLH-DSA-SHAKE-128s signature takes 7,856 bytes. Stateful SHRINCS signatures start at **548 bytes** and require the signer to keep track of used slots. The stateless form takes **5,777 bytes**. These figures count the signature alone. [P2MR security model](https://bips.dev/360/#security)
 

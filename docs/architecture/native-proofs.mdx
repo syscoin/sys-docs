@@ -26,6 +26,29 @@ coreReceipt = 0x02 || id
 
 The digest covers the **verified result**. Two proofs of that result under the same program can have the same receipt. Hashing the proof file will therefore give the wrong identifier. The 33 bytes exclude transaction framing, block data and the separate batch data commitments.
 
+## What scales with another prover? {#capacity}
+
+A sequencer can order batches faster than one worker can prove them. Several eligible workers can prove different batches at once. Core still verifies every required proof. NEVM still settles in order. A slow proof can therefore hold up a later batch that finished first.
+
+### How much fits in a block?
+
+In the [native Core integration](https://github.com/syscoin/syscoin/pull/651), PoDA has **32 shared publication slots per block**. Each carries at most **2 MiB**, giving a combined ceiling of **64 MiB**. A proof uses one slot even when smaller than 2 MiB. For example, one block could carry 31 data blobs and one proof. The [batch encoder](./data-availability.mdx#how-much-data-does-a-batch-publish) has its own limit.
+
+This lets Core run the proof verifier directly. NEVM contracts check a small receipt against their own expected inputs. A contract does not have to receive a megabyte of proof calldata or reproduce all the verifier operations in Solidity. The cost moves to live node bandwidth and native verification. Both constrain sustained throughput.
+
+### What has been measured?
+
+The [native integration experiment](https://github.com/syscoin/zksync-airbender/pull/32) used one RTX 5090 and a synthetic queue. A proof for **320 ERC-20 transfers** took **1,408,180 bytes**, within one publication slot. Core checked it locally.
+
+| Interval | Two warm runs | Approximate rate |
+| --- | --- | --- |
+| Proving stages | 19.986 s and 20.067 s | 16 transfers/s |
+| Through local worker publication | 22.542 s and 22.617 s | 14.2 transfers/s |
+
+These times exclude network settlement and finality. The planning figure of **20 transfers/s per active prover** is a target for comparable work. An idle Sentry contributes no proving capacity. With enough independent batches, aggregate proving capacity can approach the sum of the workers’ rates. The sustainable transaction rate also depends on sequencing, bytes per batch, proof size, verification time and settlement capacity. Adding provers does not increase the block budget.
+
+The [GKR and WHIR design](./zksys.mdx#how-direct-verification-works) targets about **140 bits of soundness**. The [native parameter notes](https://github.com/syscoin/zksync-airbender/blob/cc8c7b573da0f5b721fb48d8739fe5c3af8a5c04/docs/native_ext6.md#L9-L14) distinguish a 152-bit per-term budget from a bound on the complete proof. A full estimate needs to account for repetitions, composition, recursion, hash assumptions and the precise program and parameters being verified. The timing experiment establishes no such bound.
+
 ## What NEVM verifies
 
 In the [direct settlement path](./zksys.mdx#follow-an-application-transaction), the Executor derives the expected statement from the committed batches. The contract verifier uses the configured recursion hash and one public input. Its proof array is empty because Core received the proof.

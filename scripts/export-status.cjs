@@ -8,10 +8,11 @@ const site = new URL(baseUrl, url);
 const pages = [
   {route: 'docs/reference/overview'},
   {route: 'docs/reference/zksys', before: '## Inspect issuance and gas credit'},
+  {route: 'docs/architecture/post-quantum', from: '## How to read the security numbers {#security-levels}', before: '## Signing roles and keys'},
   {route: 'docs/architecture/native-proofs'},
   {route: 'docs/architecture/core', from: '## Proof of work and finality', before: '## Choosing the right record for a transaction'},
-  {route: 'docs/architecture/zksys', from: '## SYS collateral, issuance, and gas', before: '## Wallets and post-quantum account authorization'},
-  {route: 'docs/architecture/modular-alignment', from: '## Who gets paid for a proved batch?'},
+  {route: 'docs/architecture/zksys', from: '## Wallets and post-quantum account authorization'},
+  {route: 'docs/architecture/modular-alignment', from: '## The economic feedback loop'},
   {route: 'docs/reference/nevm'},
   {route: 'docs/dev-resources/documentation/javascript-sdk-ref/syscoinjs'},
   {route: 'docs/intro/nutshell', before: '## Where the other pieces fit'},

@@ -10,8 +10,8 @@ module.exports = function tableLabels() {
       return;
     }
     const [head, ...rows] = node.children;
-    if (head.children.length < 3) return;
     const names = head.children.map(heading);
+    if (names.length < 3 && names[0] !== 'Check') return;
     function annotate(element, props) {
       const data = (element.data ??= {});
       data.hProperties = {...data.hProperties, ...props};

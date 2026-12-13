@@ -19,7 +19,7 @@ Syscoin Core and NEVM share one settlement history. A zkSYS receipt shows execut
 
 | Work | Status |
 | --- | --- |
-| [Core spending](../architecture/post-quantum.mdx#native-spending) | **Integration.** Check which spending policies Core enforces on your network. P2MR preparation, SHRINCS payment activation and post-quantum ChainLocks have separate requirements. |
+| [Core spending](../architecture/post-quantum.mdx#native-spending) | **Integration.** Check which spending policies Core enforces on your network. Check the preparation rules for SHRINCS payments and the separate activation height for post-quantum ChainLocks. |
 | [Post-quantum ChainLocks](../architecture/post-quantum.mdx) | **Regtest.** Core verifies hash-based Sentry votes directly. No activation height is set for mainnet. |
 | [NEVM data availability lookup](../reference/zksys.mdx#check-nevm-registration) | **Released.** Contracts query recent data registrations through the NEVM precompile at `0x63`. Check the Core publication separately for its block and ChainLock coverage. |
 | [Direct zkSYS settlement](../architecture/zksys.mdx#follow-an-application-transaction) | **Integration.** In the [native proof path](../architecture/native-proofs.mdx), Core verifies the GKR/WHIR proof and NEVM checks its receipt. Confirm Core activation, the NEVM proof index at `0x67` and the settlement contract’s recursion hash before using this path. |

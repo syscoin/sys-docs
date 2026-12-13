@@ -73,6 +73,14 @@ The proof binds execution to the batch’s ordered blob IDs. To inspect the byte
 
 The NEVM `0x63` precompile checks whether a digest is registered. To identify a specific publication and verify its finality, find its transaction in a canonical Core block and check the block’s ancestry against an accepted ChainLock. [NEVM membership check](../reference/zksys.mdx#check-nevm-registration)
 
+## Wallets and post-quantum account authorization
+
+The native zkSYS Frame account design separates authorization from execution. An account holds a commitment to its next signing key. To authorize an action, the wallet supplies the public key, a SHA-256 SHRINCS signature and a new commitment. The account checks the current key and signature and retires the exposed authority when authorization succeeds. An account can keep its address across key changes.
+
+In the [Pali account design](https://github.com/syscoin/pali-wallet/pull/1660), the EVM address is 160 bits. A deployed account stores a **separate 256-bit owner commitment** binding the chain ID, rotation counter, salt and public key. The wallet signs the next commitment. A successful authorization updates it before the application runs, so a reverted application call can still leave the new key in force. Read the account’s current commitment before signing again. Prefunding an undeployed address does not install that policy.
+
+[Compare the security assumptions](./post-quantum.mdx#security-levels) for a hidden commitment and a revealed signing key. Custom validators and recovery paths can have different rules. The same frame approach is planned for NEVM. Check the deployed account before assuming rotation is enforced. The [draft frame transaction format](https://eips.ethereum.org/EIPS/eip-8141) does not specify a particular signature or rotation policy. [Native Core spending](./post-quantum.mdx#native-spending) uses a separate output policy.
+
 ## SYS collateral, issuance, and gas
 
 When proving falls behind, independent workers can share the backlog. The reference design rewards operators already committed to Syscoin for doing this work. **SYS** stake and eligible Sentry collateral set reward weight. Senior Sentries can earn a service bonus for accepted duties. Both rewards are paid in **zkSYS**, a separate ERC-20 token that users can deposit in the Gas Tank to pay execution fees. Sending 80 SYS still requires 80 SYS. Check [which contracts and roles are active](../reference/zksys.mdx#inspect-issuance-and-gas-credit) before relying on either rewards or prepaid gas.
@@ -120,9 +128,3 @@ Suppose one batch arrives each second and a proof takes two seconds. One worker 
 - **Cross-chain messages.** Verify the message against the receiving contract's protocol and accepted settlement root. A source transaction receipt alone is insufficient evidence of destination delivery.
 
 Use the [zkSYS command reference](../reference/zksys.mdx) to check the network, [inspect a deployment's issuance and gas contracts](../reference/zksys.mdx#inspect-issuance-and-gas-credit), or read the [DA lifecycle](./data-availability.mdx) for retention, retrieval, and membership checks.
-
-## Wallets and post-quantum account authorization
-
-The native zkSYS Frame account design separates authorization from execution. An account holds a commitment to its next signing key. To authorize an action, the wallet supplies the public key, a SHA-256 SHRINCS signature and a new commitment. The account checks the current key and signature and retires the exposed authority when authorization succeeds. An account can keep its address across key changes.
-
-Custom validators and recovery paths can have different rules. The same frame approach is planned for NEVM. Check the deployed account before assuming rotation is enforced. The [draft frame transaction format](https://eips.ethereum.org/EIPS/eip-8141) does not specify a particular signature or rotation policy. [Native Core spending](./post-quantum.mdx#native-spending) uses a separate output policy.

@@ -1,5 +1,5 @@
 ---
-title: Enshrine or align?
+title: How zkSYS scaling connects to SYS
 sidebar_position: 6
 description: What belongs in base consensus, how independent execution layers can align with SYS, and what keeps the arrangement accountable.
 ---
@@ -21,9 +21,17 @@ Core lets miners submit valid work without a quorum vote for every new block. A 
 
 ## The economic feedback loop
 
-Bitcoin supplies a market for SHA-256 mining. A participating pool can reuse its search for Syscoin, and an application using Syscoin can generate fees for publication and settlement. Those SYS receipts can help pay for continued mining. BTC remains the asset paid by the Bitcoin coinbase and the asset a proposed BTC bridge would release. SYS pays for shared Syscoin services. zkSYS provides a separate way to reward eligible Edgechain work and pay execution fees. [Why Bitcoin and Syscoin fit together](./core.mdx#why-bitcoin-and-syscoin-fit-together) · [Bitcoin bridge research](./bitcoin-bridge.mdx)
+**The same SYS commitment that helps secure the base chain can qualify its operator to earn rewards for scaling an app.** The app still pays for publication and settlement on Syscoin. This gives apps a reason to spend SYS and operators a reason to keep SYS committed.
 
-An Edgechain can charge gas in SYS while directing its issuance and ordering revenue to its own operator. In the zkSYS service design, eligible Sentries can earn a share of scheduled issuance by proving batches. Users who spend prepaid zkSYS credit still rely on the same Core publication and NEVM settlement services. [Issuer and Gas Tank lifecycle](./zksys.mdx#sys-collateral-issuance-and-gas)
+1. **Demand creates work.** A busy app sends more batches. The publisher pays Core fees and the settlement sender pays NEVM gas in SYS. Both depend on actual usage, batch size and fee rates.
+2. **Proving can spread across existing operators.** A Sentry locks SYS to participate in finality. Seniority, subscription and credited duties determine eligibility for a zkSYS service bonus. Independent workers can [prove different batches in parallel](./native-proofs.mdx#capacity).
+3. **Work earns a separate asset.** The issuer allocates scheduled zkSYS rewards to eligible SYS stake and Sentry collateral, with a separate bonus for service. Earning zkSYS leaves that collateral in place. The bonus creates no extra SYS and does not spend the app’s Core fee.
+4. **The reward has a use.** Prepaid zkSYS can cover eligible execution fees. The base fee consumes credit, and the corresponding backing can be burned. The token also supports delegated votes. A governance system must specify which decisions those votes control.
+5. **Capacity can support further demand.** If the work is worthwhile, operators have a reason to stay or join. If proving was the bottleneck, shorter queues can make the app more useful. Additional demand then creates more work and another reason to pay for settlement in SYS.
+
+In this design, adding capacity changes **who can do the work** while each full node applies the same rules. Bitcoin miners can reuse their proof of work through [merge-mining](./core.mdx#why-bitcoin-and-syscoin-fit-together). Core checks the data and native proof, NEVM settles the batch, and Sentries attest to the history. A service reward grants no power to waive these checks.
+
+The feedback depends on demand, operating costs and the usefulness of the reward. More participants share a scheduled budget. Neither traffic nor burning guarantees a higher token price. SYS continues to follow its own issuance rules.
 
 ## Who pays for the shared infrastructure?
 
