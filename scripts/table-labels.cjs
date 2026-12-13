@@ -11,11 +11,15 @@ module.exports = function tableLabels() {
     }
     const [head, ...rows] = node.children;
     const names = head.children.map(heading);
-    if (names.length < 3 && names[0] !== 'Check') return;
     function annotate(element, props) {
       const data = (element.data ??= {});
       data.hProperties = {...data.hProperties, ...props};
     }
+    if (names.length === 2 && names[1] === 'Bytes') {
+      annotate(node, {className: 'byte-counts'});
+      return;
+    }
+    if (names.length < 3 && names[0] !== 'Check') return;
     annotate(node, {className: 'stack-on-phone', role: 'table'});
     annotate(head, {role: 'row'});
     head.children.forEach(cell => annotate(cell, {scope: 'col', role: 'columnheader'}));

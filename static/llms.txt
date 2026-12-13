@@ -413,7 +413,21 @@ A separate execution test measured an extra depth-four compact signature check a
 
 #### What reaches Core?
 
-In the 320-transfer test, each of 32 blocks carried ten signed transfers. The 320 depth-four signatures occupied **190,720 bytes** in the execution inputs (596 bytes each). The [publication encoder](https://github.com/syscoin/zksync-os/blob/34194ed65f27c15beb460c536b4ee3474fdb641d/basic_bootloader/src/bootloader/block_flow/zk/post_tx_op/mod.rs#L74-L92) recorded the net changes for each block.
+The app checks each signature. Core receives the encoded changes and a separate proof. The size of the changes depends on what the application writes.
+
+**1,000 swaps.** In a local test, 1,000 accounts each traded 1,000 units of A for at least 990 units of B. Each signed one Frame transaction with a fresh SHA-256 SHRINCS key, using the first compact slot. The [batch replay](https://github.com/syscoin/zksync-os/blob/6f909bf759e343e4a60699840bf11d82fbc8385f/forward_system/src/run/mod.rs#L457) reproduced the hashes of all 100 blocks of ten swaps.
+
+| Record | Bytes |
+| --- | ---: |
+| Signed Frame transactions | 906,000 |
+| Signatures within those frames (1,000 × 548) | 548,000 |
+| Encoded batch data | 120,400 |
+| Data blob with 31-byte prefix | 120,431 |
+| BLAKE2s identifier for that blob | 32 |
+
+The first ten swaps produced a single increase of 10,000 A in the pool’s reserve. The signed orders took **7.52 times** the space of the [encoded data blob](https://github.com/syscoin/zksync-os-server/blob/74ce1239d78f1ffefcd79232856418c4584a1635/lib/batch_types/src/syscoin_poda.rs#L12-L38). The run stopped at proof input generation. This ratio excludes the proof, receipt and surrounding block data. A node can keep the identifier after pruning, but it needs the original bytes to recover the data.
+
+**320 transfers.** In a separate test, each of 32 blocks carried ten signed transfers. The 320 depth-four signatures occupied **190,720 bytes** in the execution inputs (596 bytes each). The [publication encoder](https://github.com/syscoin/zksync-os/blob/34194ed65f27c15beb460c536b4ee3474fdb641d/basic_bootloader/src/bootloader/block_flow/zk/post_tx_op/mod.rs#L74-L92) recorded the net changes for each block.
 
 | Per block | Bytes |
 | --- | ---: |
@@ -423,7 +437,7 @@ In the 320-transfer test, each of 32 blocks carried ten signed transfers. The 32
 | Ten recipient credits | 350 |
 | **Total** | **479** |
 
-The batch contained **15,328 bytes** before the [31-byte prefix](https://github.com/syscoin/zksync-os-server/blob/2411c04f0c2334bc201f13c20e19369568342332/lib/batch_types/src/syscoin_poda.rs#L3-L38). The signatures stayed in the execution inputs. Application code, stored values, logs and messages can change the total. The [proof](https://docs.syscoin.org/docs/architecture/native-proofs#proof-size) goes in a separate publication.
+The transfer batch contained **15,328 bytes** before the [31-byte prefix](https://github.com/syscoin/zksync-os-server/blob/2411c04f0c2334bc201f13c20e19369568342332/lib/batch_types/src/syscoin_poda.rs#L3-L38). The signatures stayed in the execution inputs. Application code, stored values, logs and messages can change the total. The [proof](https://docs.syscoin.org/docs/architecture/native-proofs#proof-size) goes in a separate publication.
 
 ### SYS collateral, issuance, and gas
 

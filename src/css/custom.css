@@ -51,6 +51,11 @@
 .markdown h2 { letter-spacing: -.028em; }
 .markdown table { width: 100%; }
 .markdown table td, .markdown table th { vertical-align: top; }
+.markdown .byte-counts :is(th, td):last-child {
+  width: 1%;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .markdown img { border-radius: .5rem; }
 
 /* Keep the wrap and copy buttons above the first line, even while scrolling code. */
