@@ -6,7 +6,7 @@ description: How Core checks a proof, how NEVM finds its receipt and when a node
 
 Live Core nodes check a batch proof as it arrives. A node joining later can verify that the receipt belongs to finalized history without downloading an old proof. **Repeating the proof check still requires a matching proof.**
 
-This page describes the native proof integration. Check [network status](../intro/status.mdx) and the rules active at the block in question. Core applies these rules only once both PoDA and post-quantum activation heights have been reached. A network with ordinary [blob publication](./data-availability.mdx) can still lack native proof support.
+The native integration targets zkSYS chain **5757** with settlement on Syscoin NEVM **57**. The public Genesis testnet uses **57057**. Check [network status](../intro/status.mdx), the settlement contracts and the rules active at the block in question. Core applies these rules only once both PoDA and post-quantum activation heights have been reached. A network with ordinary [blob publication](./data-availability.mdx) can still lack native proof support.
 
 ## What Core verifies
 

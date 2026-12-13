@@ -153,7 +153,7 @@ Use these checks for deployments configured to settle directly on NEVM. A Genesi
 
 Live Core nodes check a batch proof as it arrives. A node joining later can verify that the receipt belongs to finalized history without downloading an old proof. **Repeating the proof check still requires a matching proof.**
 
-This page describes the native proof integration. Check [network status](https://docs.syscoin.org/docs/intro/status) and the rules active at the block in question. Core applies these rules only once both PoDA and post-quantum activation heights have been reached. A network with ordinary [blob publication](https://docs.syscoin.org/docs/architecture/data-availability) can still lack native proof support.
+The native integration targets zkSYS chain **5757** with settlement on Syscoin NEVM **57**. The public Genesis testnet uses **57057**. Check [network status](https://docs.syscoin.org/docs/intro/status), the settlement contracts and the rules active at the block in question. Core applies these rules only once both PoDA and post-quantum activation heights have been reached. A network with ordinary [blob publication](https://docs.syscoin.org/docs/architecture/data-availability) can still lack native proof support.
 
 ### What Core verifies
 
