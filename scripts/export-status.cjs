@@ -8,7 +8,7 @@ const site = new URL(baseUrl, url);
 const pages = [
   {route: 'docs/reference/overview'},
   {route: 'docs/reference/zksys', before: '## Inspect issuance and gas credit'},
-  {route: 'docs/architecture/post-quantum', from: '## How to read the security numbers {#security-levels}', before: '## Signing roles and keys'},
+  {route: 'docs/architecture/post-quantum', from: '## How to read the security numbers {#security-levels}', before: '## Checkpoints and recovery'},
   {route: 'docs/architecture/native-proofs'},
   {route: 'docs/architecture/core', from: '## Proof of work and finality', before: '## Choosing the right record for a transaction'},
   {route: 'docs/architecture/zksys', from: '## Wallets and post-quantum account authorization'},
@@ -36,6 +36,7 @@ function renderPage({route, from, before}) {
       return line;
     }
     if (inCodeBlock) return line;
+    if (line.trim() === '<ChainLockVerificationFigure />') return '';
     const markdownLine = line
       .replace(/^(#{1,5} .+?) \{#[^}]+\}$/, '$1')
       .replace(/^(#{1,5}) /, '#$1 ');

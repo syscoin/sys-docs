@@ -45,7 +45,7 @@ The [native integration experiment](https://github.com/syscoin/zksync-airbender/
 | Proving stages | 19.986 s and 20.067 s | 16 transfers/s |
 | Through local worker publication | 22.542 s and 22.617 s | 14.2 transfers/s |
 
-These times exclude network settlement and finality. The planning figure of **20 transfers/s per active prover** is a target for comparable work. An idle Sentry contributes no proving capacity. With enough independent batches, aggregate proving capacity can approach the sum of the workers’ rates. The sustainable transaction rate also depends on sequencing, bytes per batch, proof size, verification time and settlement capacity. Adding provers does not increase the block budget.
+These times exclude network settlement and finality. The project estimates **20 transfers/s per active prover** for comparable work. An idle Sentry contributes no proving capacity. With enough independent batches, aggregate proving capacity can approach the sum of the workers’ rates. The sustainable transaction rate also depends on sequencing, bytes per batch, proof size, verification time and settlement capacity. Adding provers does not increase the block budget.
 
 ### What if each proof covers more payments?
 
@@ -60,9 +60,13 @@ The second proof covered **12 times as many transfers** in almost the same space
 
 For a packing example, assume each job needs one data slot and one proof slot. Twelve jobs of 320 transfers would use 24 of 32 slots. One job of 3,840 would use two. This models publication space only. The limit varies with the workload, job size and program, and an app that waits to fill a bigger batch may delay the first payment. Keep the paired measurement separate from the warm-queue timing above.
 
+### How much space does a proof take? {#proof-size}
+
+An [optimized 320-transfer test](https://github.com/syscoin/zksync-airbender/pull/27) carried **1,264,679 bytes** of proof data in place of 1,401,652 raw bytes. That fits in one 2 MiB publication slot. The reader uses shared setup tables and reconstructs the omitted values before verification. This measurement covers the encoded proof alone. The [batch data](./zksys.mdx#compact-signature-cost) and transaction framing are separate.
+
 ### Proof soundness
 
-The [GKR and WHIR design](./zksys.mdx#how-direct-verification-works) targets about **140 bits of soundness**. The [native parameter notes](https://github.com/syscoin/zksync-airbender/blob/cc8c7b573da0f5b721fb48d8739fe5c3af8a5c04/docs/native_ext6.md#L9-L14) distinguish a 152-bit per-term budget from a bound on the complete proof. A full estimate needs to account for repetitions, composition, recursion, hash assumptions and the precise program and parameters being verified. The timing experiment establishes no such bound.
+The GKR and WHIR design has an estimated soundness of **about 140 bits**. The [parameter notes](https://github.com/syscoin/zksync-airbender/blob/cc8c7b573da0f5b721fb48d8739fe5c3af8a5c04/docs/native_ext6.md#L9-L14) specify 152 bits per term. The estimate for the [batch proof](./zksys.mdx#how-direct-verification-works) depends on how error probabilities combine across checks, repetitions and recursion under the chosen hash assumptions.
 
 ## What NEVM verifies
 

@@ -7,30 +7,34 @@ sidebar_position: 5
 
 import {ChainLockVerificationFigure} from '@site/src/components/ProtocolFigures';
 
-Post-quantum (PQ) ChainLocks use hash-based keys for Sentry operators. Each Core node verifies the individual votes and checks whether the certificate’s target descends from the last locked block. [Network status](../intro/status.mdx)
+Syscoin’s post-quantum design uses **SHA-256 SHRINCS** for payments, Sentry identities and finality votes. Your wallet signs a payment. Miners put it in a block. Sentries sign the block history, and your node checks their signatures before it locks that history. Each role uses a separate key. [Core integration](https://github.com/syscoin/syscoin/pull/651) · [Sentry integration](https://github.com/syscoin/syscoin/pull/653) · [Network status](../intro/status.mdx)
 
 ## Why Core verifies the votes directly
 
-A full node can check all 801 signatures against the keys and rosters in its validated history. A complete certificate is about 1.04 MiB. Every fifth Core block height is eligible, or about 12½ minutes apart at the 150-second mainnet block target. That interval describes eligible heights. It does not guarantee a deadline for finality. A recursively aggregated certificate could use less bandwidth and would add a proof producer and a proof system to finality. [Block target](https://github.com/syscoin/syscoin/blob/master/src/kernel/chainparams.cpp) · [Recursive aggregation](./comparison.mdx#direct-verification-and-recursive-aggregation)
+A full node checks all 801 votes against the Sentry roster in its own validated history. That keeps finality independent of the time it takes a prover to produce an application proof. It costs bandwidth to carry those votes, and each node must verify them. [Direct verification and recursive aggregation](./comparison.mdx#direct-verification-and-recursive-aggregation)
 
 ## How to read the security numbers {#security-levels}
 
-A payment can sit unspent for years. When the owner spends it, the wallet discloses a public key and authorizes one particular action. The network then needs to settle which history includes that action. These stages answer different questions.
+A wallet can keep a public key hidden for years. When you spend, SHRINCS protects the payment until a miner includes it. Proof of work then protects its place in history, and a ChainLock makes that history final for your node.
 
 | Object | Quantity | What it means |
 | --- | --- | --- |
 | Hidden spending key | 256-bit commitment | For a fresh, high-entropy target, generic preimage search takes about 2²⁵⁶ classical trials or 2¹²⁸ ideal quantum queries. This measures the commitment. Randomness, key generation and alternative authorization paths still matter. |
 | Revealed SHRINCS key | 128 classical bits | [SHRINCS](https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md) targets 128 classical and 64 quantum bits against signature forgery. This estimate assumes the signing policy, including state management, is followed. |
 | Published batch data | 256-bit digest | For an ideal 256-bit hash, the generic classical cost of finding a preimage is about 2²⁵⁶ trials. Finding any colliding pair takes about 2¹²⁸. The [availability rules](./data-availability.mdx#what-the-hash-commits-to) determine when nodes need the bytes. |
-| Computation | About 140 bits targeted | This is the project’s planning target for GKR and WHIR proof soundness. A bound for a component or a successful [proving run](./native-proofs.mdx#capacity) alone cannot establish a bound for the entire verifier. |
+| Computation | ≈140 bits estimated | [Proof soundness](./native-proofs.mdx#proof-soundness) measures how hard it is to convince the GKR and WHIR verifier to accept an incorrect result. |
 
-The estimates protect different properties. They cannot be added together or read as a single quantum security rating. [Hash strength definitions](https://csrc.nist.gov/projects/hash-functions) · [BLAKE2s](https://www.rfc-editor.org/rfc/rfc7693)
+These numbers measure different properties. [Hash strength definitions](https://csrc.nist.gov/projects/hash-functions) · [BLAKE2s](https://www.rfc-editor.org/rfc/rfc7693)
 
 ### From disclosure to finality
 
-Broadcasting a spend can reveal a public key before a miner includes it. After inclusion, proof of work protects the payment while a node waits for a valid ChainLock on that block or a descendant. Once the node accepts the lock, a conflicting history omitting the payment fails its chain selection rules. The public key remains visible. Reusing it for other funds would extend their exposure.
+1. **Broadcast.** The wallet reveals its public key and signs a specific payment. A competing spend must carry a valid signature and beat the payment into a block.
+2. **Inclusion.** Once a miner includes the payment, Core treats the output as spent. A conflicting signature alone can no longer change the result. An attacker would also have to replace the mined history under the proof-of-work rules. Each additional block adds work.
+3. **Finality.** Once your node accepts a ChainLock on the payment block or a descendant, it rejects any chain that would reverse the payment, **even one with more work**. Forging a signature later cannot reopen that spent output.
 
-**Check coverage, not a stopwatch.** The roughly 12½-minute target spacing between eligible heights says little about an individual payment’s wait. Inclusion time, signing lag, variable block intervals and quorum availability all matter. A delayed certificate can leave the payment waiting longer. [How a node admits a lock](./core.mdx#proof-of-work-and-finality)
+The 128-bit estimate measures resistance to forgery. Mining changes what a forgery could accomplish. Send change to a fresh key so the revealed key has no authority over it.
+
+Every fifth height is eligible for a lock. That averages 12½ minutes between eligible heights at the 150-second block target. To check an individual payment, verify that the accepted lock covers its block. [Block target](https://github.com/syscoin/syscoin/blob/master/src/kernel/chainparams.cpp) · [How a node admits a lock](./core.mdx#proof-of-work-and-finality)
 
 ## Which object does each cryptographic check protect?
 
@@ -44,47 +48,46 @@ Broadcasting a spend can reveal a public key before a miner includes it. After i
 
 ## Native spending {#native-spending}
 
-A wallet authorizes a payment. Sentries vote on the block history that contains it. These checks use different keys and activate separately.
+For a native Core payment, the recipient’s wallet creates a pay-to-Merkle-root (P2MR) output. A script leaf commits to the network genesis hash and a SHA-256 SHRINCS public key. Only the 256-bit root appears in the output. When spending, the wallet reveals the script, its opening and a signature. Core checks the opening against the root and verifies that the signature authorizes this transaction. [P2MR security model](https://bips.dev/360/#security)
 
-Core’s proposed pay-to-Merkle-root (P2MR) payment path is opt-in. The recipient chooses a spending policy when creating the address. The design supports `SLH-DSA-SHAKE-128s` and SHA-256 SHRINCS. In the [Core integration](https://github.com/syscoin/syscoin/pull/651), SHRINCS payment verification follows the preparation rules. A network can enforce spending checks before activating PQ ChainLocks. Before funding an address, check [network status](../intro/status.mdx) and confirm that Core enforces the selected spending policy on that network.
+A wallet can protect change with a fresh root. A [deployed zkSYS Frame account](./zksys.mdx#wallets-and-post-quantum-account-authorization) rotates its commitment while keeping the same account address. Core spending and Sentry finality have separate activation rules. [Network status](../intro/status.mdx)
 
-| Stage | What protects the payment |
-| --- | --- |
-| Before spending | A fresh output contains a 256-bit commitment. The public key stays hidden unless it was revealed elsewhere. For one high-entropy target, generic preimage search costs about 2²⁵⁶ classical hash evaluations or 2¹²⁸ ideal Grover queries. |
-| While spending | The wallet reveals the public key, signature and opening of the commitment. Core checks that the opening matches the output and that the signature authorizes this transaction. The [SHRINCS draft](https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md) targets 128 classical and 64 quantum bits of forgery resistance. |
-| Once locked | A node that accepts a ChainLock covering the payment rejects histories that reverse it. The revealed key stays public. Use a fresh key for the next output to keep its public key hidden. |
+### Signature sizes and verification time
 
-For a SHRINCS output, a script leaf commits to the network genesis hash and the public key. The output exposes only the Merkle root. Spending reveals the selected script and its opening. A wallet can move change to a fresh root. A [deployed zkSYS Frame account](./zksys.mdx#wallets-and-post-quantum-account-authorization) instead updates a commitment inside the account.
+Compact SHRINCS signatures start at **548 bytes**. The signer tracks used slots. The stateless form takes **5,777 bytes** and needs no slot journal. These sizes count the signature alone.
 
-An SLH-DSA-SHAKE-128s signature takes 7,856 bytes. Stateful SHRINCS signatures start at **548 bytes** and require the signer to keep track of used slots. The stateless form takes **5,777 bytes**. These figures count the signature alone. [P2MR security model](https://bips.dev/360/#security)
+The [Core verifier benchmark](https://github.com/syscoin/syscoin/pull/636) compared two implementations on one Xeon 8573C with SHA-NI. Each column reports the median across seven runs of 3,000 checks per implementation on the same core.
+
+| SHRINCS signature | Baseline | Optimized |
+| --- | ---: | ---: |
+| Compact | 28.13 µs | 16.87 µs |
+| Stateless | 174.06 µs | 108.66 µs |
+
+Both columns measure SHRINCS. For the separate comparison with ECDSA recovery inside the zkSYS virtual machine, see [signature costs](./zksys.mdx#compact-signature-cost).
 
 ## Signing roles and keys
 
-A Sentry operator uses a long-lived SLH-DSA identity to commit to its child keys. It signs each scheduled finality vote with its assigned WOTS+ leaf. The full node links that vote to the eligible operator and roster slot using its own chain state.
+In the [Sentry design](https://github.com/syscoin/syscoin/pull/653), an operator signs a commitment to its scheduled keys. Each full node can then authenticate the key for a given epoch and check a vote against its assigned slot.
 
 <ChainLockVerificationFigure />
 
-| Layer | Selected profile | Purpose |
+| Role | SHA-256 SHRINCS key | Purpose |
 | --- | --- | --- |
-| Owner | `SLH-DSA-SHAKE-128s` or SHA-256 SHRINCS under the applicable rules. | Authorize registrar changes, choose a voting delegate, and approve initial operator registration or delayed recovery. |
-| Proposal funding voter | Independent `SLH-DSA-SHAKE-128s` key. | Sign proposal funding votes when authorized by the owner. The operator retains the trigger and non-funding vote roles. |
-| Operator | `SLH-DSA-SHAKE-128s`, with a 32-byte public key and 7,856-byte signature. | Authenticate the operator and its child-key root, service updates, peer identity, and active-key rotation or revocation. |
-| Scheduled vote | Hidden-slot Merkle-WOTS+ (profile 2). Each 592-byte body contains a 16-byte randomizer, a 560-byte WOTS+ signature and a 16-byte slot seed. | Sign the statement assigned to a single slot. This Syscoin profile requires independent cryptographic review before public deployment. |
-| Child-key authentication | Eight inner and sixteen outer Merkle siblings, each 32 bytes. | Link the slot to the epoch root, then to the operator’s frozen root. A full authenticated vote occupies 1,360 bytes. |
+| Owner | Separate owner key | Authorize registration, registrar changes, a voting delegate and delayed recovery. |
+| Proposal funding voter | Independent delegate key | Sign funding votes on the owner’s authority. |
+| Collateral | Stateless cold key | Authorize a spend of bound collateral independently of the online operator. |
+| Operator | Stateless identity key | Authenticate the operator and its epoch commitment, service updates and key changes. |
+| Scheduled vote | Compact epoch key | Sign the assigned ChainLock or payment audit statement at one particular slot. |
 
-Under the PQ rules, a Sentry owner authorizes changes with the active key and version. The owner’s signature suite does not change how operators sign ChainLocks. Sentry payment eligibility requires an enrolled PQ owner, an active funding vote key and the relevant operator child root.
-
-SLH-DSA signing is stateless. The scheduled WOTS+ signer needs durable state. The protocol derives its leaf from the signing slot. Each child key has 256 physical leaves, with 231 assigned to ChainLocks and four to payment audits. The other 21 leaves are invalid for signing. The signer reserves a leaf durably before signing and permits deterministic replay for the exact same message. Reorgs and crashes do not refund one-time leaves. Operating two copies of the same signer state or restoring a stale journal defeats the assumption that a leaf signs one distinct message. [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final)
-
-Core’s SLH-DSA-SHAKE-128s identity profile uses a 32-byte public key and a 7,856-byte signature. The FIPS 204 lattice-based alternative ML-DSA-44 uses a 1,312-byte public key and a 2,420-byte signature. Core accepts the larger identity signature to keep operator authorization under hash-based assumptions. The more frequent scheduled votes use a separate WOTS+ key. [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final) · [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)
+Each operator has a separate 48-byte public key per epoch. The depth-eight tree has 256 slots. Slots 0–230 serve ChainLocks, 231–234 serve payment audits and 235–255 are reserved. A signer records a slot before signing. After a restart it can reproduce the same signature for the same message. A reorganization never frees the slot for a different message. [Scheduled share design](https://github.com/syscoin/syscoin/blob/3732dc637ca7db915789d14aee599c20e77654f7/doc/shrincs-compact-epoch-candidate.md)
 
 ## What a full node verifies
 
 ChainLocks use 288-block epochs and targets every fifth block. Local generation for a target at height `H` starts with five blocks of follow-on history, at `H + 5`. Core also uses the lag to check the [shared ancestor for live admission](./core.mdx#live-chainlocks) at `H − 5`. Signature verification and historical recovery have separate checks. Four active rosters have 400 ordered slots each. A final certificate selects exactly three of them and contains exactly 267 authenticated signatures per selected roster, for **801 roster-slot signatures** total. An operator can appear in multiple rosters. Nodes derive roster membership, order, eligibility, and child-key roots from a fixed snapshot of the Sentry registry on the target’s history.
 
-The certificate carries the common statement once, followed by the roster selection, signer bitmaps and 801 authenticated votes. The complete certificate is **1,091,284 bytes**. A peer with cached authentication data can reconstruct it from a compact payload of 476,116 bytes plus 32 bytes per requested sibling. A live share takes 1,394 bytes without cached paths, 658 bytes with the signer’s descriptor, or 626 bytes with the verified pair of slot commitments.
+For each marked slot, the node reconstructs the message from the block statement and signer context, authenticates the epoch key against the registered root and checks the compact signature at the assigned slot. A valid signature for a different slot cannot count. Core checks the chain context again before accepting the lock.
 
-For each marked slot, the node derives the assigned WOTS+ leaf from the schedule and reconstructs the message from the block statement and signer context. It verifies the signature and both Merkle paths against the operator root in the frozen roster. The long-lived SLH-DSA key authorized that root at registration. Core checks the target’s chain context before verifying signatures and again before accepting the lock.
+One scheduled signature occupies **660 bytes**. A receiver that also needs the 48-byte epoch key and sixteen 32-byte Merkle siblings would receive **1,220 bytes** for that vote before framing. A receiver that already authenticated that epoch key can reuse it to check subsequent votes. [Signature encoding and authentication](https://github.com/syscoin/syscoin/blob/3732dc637ca7db915789d14aee599c20e77654f7/doc/shrincs-compact-epoch-candidate.md#cost-and-comparability)
 
 Before accepting a certificate, the node checks the signing authority for the target and its ancestry from the last accepted ChainLock. Within an unchanged 400-slot roster, two sets of 267 share at least 134 slots. Two choices of three out of the same four rosters share at least two rosters. The within-roster bound assumes at most 133 Byzantine slots per selected roster. Across differently composed rosters, safety also assumes a complete certificate reaches honest signers before they sign a conflicting branch in a later view. Finality can pause when quorum or state is unavailable.
 
@@ -100,7 +103,7 @@ Payment audits are a separate certificate domain. Their compact receipts and pro
 
 Post-quantum ChainLocks start from an authenticated block immediately before the activation height. [Network status](../intro/status.mdx)
 
-1. During preparation, Sentries can enroll operator keys and migrate owner authority from ECDSA to a supported PQ owner key. Registration continues after activation.
+1. During preparation, Sentries can enroll operator keys and migrate owner authority to a SHRINCS owner key. Registration continues after activation.
 2. The new consensus rules begin at activation height `A`. Network parameters also specify the Bitcoin checkpoint receipt boundary and the signing schedules.
 3. A synchronized node uses its validated data directory to authenticate the block at height `A−1`. A fresh or reindexed node needs a separate authenticated bootstrap path.
 

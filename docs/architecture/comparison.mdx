@@ -6,6 +6,10 @@ sidebar_position: 7
 
 Syscoin PoDA verifies a blob by hashing its complete payload. Ethereum PeerDAS, Celestia, and Avail let light nodes sample authenticated pieces of encoded data. A rollup replay still needs the full payload. In the [direct zkSYS design](./zksys.mdx#follow-an-application-transaction), Edgechains publish the full blobs on Syscoin Core and settle batches directly on NEVM, Syscoin’s L1 smart contract layer. Check the network and verifier before applying this design to a deployment. [Syscoin network status](../intro/status.mdx)
 
+## Where payment signatures travel
+
+On [Solana](https://solana.com/docs/core/transactions/transaction-structure), a serialized transaction carries its Ed25519 signatures alongside the message. In zkSYS, the execution layer receives the signed transactions and checks their signatures. Syscoin Core receives the [batch data](./zksys.mdx#compact-signature-cost) and a separate proof covering those checks. Larger signatures add work at execution, while many payments can share one proof on Core.
+
 ## What one MiB costs in data references
 
 Take **1 MiB of identical application bytes** and compare the two DA encoders in the ZKsync OS lineage. Each adds a 31-byte length prefix. The Syscoin encoder groups the result into chunks of up to 2 MiB. The upstream Ethereum encoder puts 31 application bytes in each of 4,096 field elements per blob. Other Ethereum applications can use different packing. [Syscoin encoder](https://github.com/syscoin/zksync-os-server/blob/main/lib/batch_types/src/batch_info.rs) · [Upstream ZKsync OS encoder](https://github.com/matter-labs/zksync-os/blob/main/basic_bootloader/src/bootloader/block_flow/zk/post_tx_op/da_commitment_generator/blob_commitment_generator/mod.rs)
@@ -77,7 +81,7 @@ The same rule applies above the base chain. A hash-based recursive proof path ca
 
 ## Direct verification and recursive aggregation
 
-With post-quantum ChainLocks, Core nodes verify SLH-DSA authorization and each scheduled WOTS+ signature in the ChainLock certificate. The certificate carries 801 roster-slot signatures and is about 1 MB. Core's slower time budget and bounded quorum make that an explicit bandwidth and verification trade. Moving rollup execution proofs to zkSYS lets Core take that trade on finality while applications benefit from succinct batch proofs. [Syscoin certificate checks](./post-quantum.mdx#what-a-full-node-verifies) · [System architecture](./overview.mdx#why-core-and-zksys-run-at-different-speeds)
+In the post-quantum design, Core nodes authenticate Sentry epoch keys and verify all 801 scheduled SHRINCS signatures directly. Core's slower time budget and bounded quorum make that an explicit bandwidth and verification trade. Moving rollup execution proofs to zkSYS lets Core take that trade on finality while applications benefit from succinct batch proofs. [Syscoin certificate checks](./post-quantum.mdx#what-a-full-node-verifies) · [System architecture](./overview.mdx#why-core-and-zksys-run-at-different-speeds)
 
 Ethereum's draft EIP-8292 defines an aggregator role for its proposed PQ consensus. A specialized leanVM prover proves that hash-based validator signatures are valid, and recursive aggregation can combine leaf proofs into larger claims. This design reduces the signature material other validators need to receive and check. The consensus path would also depend on the soundness of the proof system and the speed at which aggregators can produce proofs. The signatures are hash-based and the proof uses algebraic constraints and commitments. The leanVM project reports that the formal statements and the implementation's correspondence to the specification are still under review. [Draft EIP-8292](https://eips.ethereum.org/EIPS/eip-8292) · [leanVM development and verification status](https://github.com/leanEthereum/leanVM#work-in-progress)
 

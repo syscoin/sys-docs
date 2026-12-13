@@ -81,6 +81,26 @@ In the [Pali account design](https://github.com/syscoin/pali-wallet/pull/1660), 
 
 [Compare the security assumptions](./post-quantum.mdx#security-levels) for a hidden commitment and a revealed signing key. Custom validators and recovery paths can have different rules. The same frame approach is planned for NEVM. Check the deployed account before assuming rotation is enforced. The [draft frame transaction format](https://eips.ethereum.org/EIPS/eip-8141) does not specify a particular signature or rotation policy. [Native Core spending](./post-quantum.mdx#native-spending) uses a separate output policy.
 
+### How much does a compact signature cost? {#compact-signature-cost}
+
+In the [zkSYS Frame integration](https://github.com/syscoin/zksync-os/pull/34), checking a compact SHRINCS signature at depths 1–8 costs **10,000 gas plus 100 for warm access**. The sender pays the signed verification gas limit. The witness, account operations and application call contribute separately to the transaction cost. [Pali](https://github.com/syscoin/pali-wallet/pull/1660) uses 548, 564 or 580 signature bytes at depths 1–3.
+
+A separate execution test measured an extra depth-four compact signature check at **206,730 guest cycles**, about **16% fewer** than the **245,594** for ECDSA public-key recovery. Both include call overhead. The zkSYS virtual machine delegates SHA-256 rounds to a dedicated circuit. [Test workload and measurements](https://github.com/syscoin/zksync-os/pull/34)
+
+### What reaches Core?
+
+In the 320-transfer test, each of 32 blocks carried ten signed transfers. The 320 depth-four signatures occupied **190,720 bytes** in the execution inputs (596 bytes each). The [publication encoder](https://github.com/syscoin/zksync-os/blob/34194ed65f27c15beb460c536b4ee3474fdb641d/basic_bootloader/src/bootloader/block_flow/zk/post_tx_op/mod.rs#L74-L92) recorded the net changes for each block.
+
+| Per block | Bytes |
+| --- | ---: |
+| Header and counts | 54 |
+| Sender nonce and fee balance | 40 |
+| One net token debit | 35 |
+| Ten recipient credits | 350 |
+| **Total** | **479** |
+
+The batch contained **15,328 bytes** before the [31-byte prefix](https://github.com/syscoin/zksync-os-server/blob/2411c04f0c2334bc201f13c20e19369568342332/lib/batch_types/src/syscoin_poda.rs#L3-L38). The signatures stayed in the execution inputs. Application code, stored values, logs and messages can change the total. The [proof](./native-proofs.mdx#proof-size) goes in a separate publication.
+
 ## SYS collateral, issuance, and gas
 
 When proving falls behind, independent workers can share the backlog. The reference design rewards operators already committed to Syscoin for doing this work. **SYS** stake and eligible Sentry collateral set reward weight. Senior Sentries can earn a service bonus for accepted duties. Both rewards are paid in **zkSYS**, a separate ERC-20 token that users can deposit in the Gas Tank to pay execution fees. Sending 80 SYS still requires 80 SYS. Check [which contracts and roles are active](../reference/zksys.mdx#inspect-issuance-and-gas-credit) before relying on either rewards or prepaid gas.

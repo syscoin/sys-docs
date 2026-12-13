@@ -65,8 +65,8 @@ export function ChainLockVerificationFigure() {
       </div>
       <div className={styles.flowArrow} aria-hidden="true"><span className={styles.arrow} /></div>
       <div className={styles.card}>
-        <strong>Check each WOTS+ vote</strong>
-        <span>Authenticate the scheduled key, then verify its signature.</span>
+        <strong>Check each SHRINCS vote</strong>
+        <span>Check the epoch key, assigned slot and signature.</span>
       </div>
       <div className={styles.flowArrow} aria-hidden="true"><span className={styles.arrow} /></div>
       <div className={styles.coreCard}>
