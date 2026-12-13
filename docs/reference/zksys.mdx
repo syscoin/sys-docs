@@ -66,7 +66,7 @@ receipt=$(jq -nc --arg tx "${tx_hash:?Set tx_hash to a transaction hash}" \
 printf '%s\n' "$receipt" | jq '{error, receipt: (.result | if . then {transactionHash, blockNumber, blockHash, status, logs} else null end)}'
 ```
 
-Check that `transactionHash` matches your request. A missing receipt leaves execution unconfirmed. A status of `0x0` means execution failed. For `0x1`, check the emitting contract and logs to confirm the expected action. Even a receipt from a block labeled `finalized` does not tell you which proof NEVM accepted.
+Check that `transactionHash` matches your request. A missing receipt leaves execution unconfirmed. A status of `0x0` means execution failed. For `0x1`, check the emitting contract and logs to confirm the expected action. Even if the app labels that block `finalized`, check separately whether NEVM matched the expected proof receipt and executed this batch.
 
 ### Find the batch containing the transaction {#trace-a-public-testnet-transaction}
 
@@ -82,7 +82,7 @@ jq -nc --argjson block "$block_number" \
        commitment: .result.batch_info.commitment}'
 ```
 
-Confirm that the returned block range includes the receipt’s block. An error or a missing batch leaves the lookup unresolved.
+Confirm that the returned range includes the receipt’s block. This gives you a candidate batch. An RPC range alone cannot establish transaction inclusion. To check independently, match the transaction against the canonical block by hash, then use the [replay inputs](../architecture/data-availability.mdx#what-can-someone-verify-a-week-later) to reconstruct the batch from a known prior state and compare its commitment to the one recorded on L1. If any link is missing, report which part you could verify.
 
 ### Verify settlement on Syscoin
 
@@ -90,7 +90,7 @@ Use these checks for deployments configured to settle directly on NEVM. A Genesi
 
 1. **Identify the batch.** Match the chain ID, batch number and commitment to the settlement record. Check the ordered list of Core blob digests.
 2. **Check the data.** [Retrieve the blobs](#read-a-core-blob) from Core or an archive. Hash the bytes and match the ordered identifiers to the batch commitment.
-3. **Check the verifier.** On NEVM, identify the settlement contract and verify that it accepted the expected batch input and executed that batch. A proof for another batch cannot establish this result. [Compare two proofs](../architecture/zksys.mdx#follow-an-application-transaction)
+3. **Check the verifier.** On NEVM, identify the settlement contract and verify that it accepted the expected batch input and executed that batch. A proof for another batch cannot establish this result. [Compare two proofs](../architecture/zksys.mdx#follow-an-application-transaction) · [Native receipt encoding and replay](../architecture/native-proofs.mdx)
 4. **Check finality.** Match the NEVM settlement block to its Core anchor. Check that a verified ChainLock covers the anchor or a descendant. A lock covering only the data publication does not establish settlement finality. [Core finality checks](./core.mdx#chainlocks-and-sentry-node-status)
 
 ## Inspect issuance and gas credit
@@ -114,7 +114,7 @@ cast call "$issuer" 'pendingRewards(address)(uint256)' "$account" --rpc-url "$zk
 cast call "$vault" 'stakeOf(address)(uint256)' "$account" --rpc-url "$zk_rpc" --block "$block"
 ```
 
-Check credit, backing, and the native SYS balance separately. The tank's zkSYS token balance should be at least its `totalCredits`. The `surplus()` view is clamped to zero, so it cannot diagnose a shortfall by itself. The native balance check remains relevant when sending ordinary transactions with tank credit. [Tank accounting](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysGasTank.sol) · [Native validation](https://github.com/syscoin/zksync-os-server/blob/main/lib/revm_consistency_checker/src/syscoin_gas_tank.rs)
+Check credit, backing, and the native SYS balance separately. The tank's zkSYS token balance should be at least its `totalCredits`. The `surplus()` view is clamped to zero, so it cannot diagnose a shortfall by itself. For a self-paid Frame on chain 5757, check native SYS for any value transfer and for the entire fee reserve if prepaid credit is insufficient. [Tank accounting](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysGasTank.sol) · [Frame fee selection](../architecture/zksys.mdx#paying-execution-fees)
 
 ```bash
 cast call "$tank" 'creditOf(address)(uint256)' "$account" --rpc-url "$zk_rpc" --block "$block"

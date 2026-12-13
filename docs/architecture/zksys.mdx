@@ -5,7 +5,7 @@ description: How zkSYS scales Syscoin through Edgechain execution, collateral-li
 sidebar_position: 4
 ---
 
-zkSYS runs Ethereum-compatible applications on chains called Edgechains. An Edgechain executes transactions and publishes its batch data to Syscoin Core. The direct settlement design lets a contract on NEVM check one proof for the batch. Core and NEVM form Syscoin’s base layer. Two applications can run in parallel while their users check both results against the same history.
+zkSYS runs Ethereum-compatible applications on chains called Edgechains. An Edgechain executes transactions and publishes its batch data to Syscoin Core. In the native settlement design, Core checks one proof for the batch. A contract on NEVM matches the proof receipt to the batch it expects. Core and NEVM form Syscoin’s base layer. Two applications can run in parallel while their users check both results against the same history.
 
 Check [network status](../intro/status.mdx) for availability. For a specific batch, identify the deployment’s settlement contract and verifier before you [check the receipt](../reference/zksys.mdx#check-a-transaction-receipt).
 
@@ -15,7 +15,8 @@ Check [network status](../intro/status.mdx) for availability. For a specific bat
 | --- | --- |
 | Edgechain | Which transactions ran, in what order, under which rules? |
 | Core data publication | Can you retrieve the encoded batch and match its ordered blob identifiers? |
-| NEVM | Did the intended verifier accept the proof for that exact batch and did the settlement contract execute it? |
+| Core proof verification | Which program and statement does the [native proof receipt](./native-proofs.mdx) identify? |
+| NEVM | Did the verifier match the receipt to the expected batch and did the settlement contract execute it? |
 | Core finality | Does a verified ChainLock cover the Core block anchoring that settlement? |
 
 ## Follow an application transaction
@@ -35,7 +36,7 @@ Check [network status](../intro/status.mdx) for availability. For a specific bat
       <p>Fingerprint of batch 24 and its published data</p>
     </div>
     <fieldset className="batch-branch proof-choice">
-      <legend>Submit a proof</legend>
+      <legend>Select a proof receipt</legend>
       <label><input type="radio" name="batchProof" value="24" defaultChecked /> Batch 24</label>
       <label><input type="radio" name="batchProof" value="25" /> Batch 25</label>
     </fieldset>
@@ -43,7 +44,7 @@ Check [network status](../intro/status.mdx) for availability. For a specific bat
   <div className="batch-stage batch-join" role="status" aria-atomic="true">
     <div className="proof-match">
       <strong>Match · Batch 24</strong>
-      <p>NEVM can accept this proof. Check that the contract executed batch 24, then check finality on Core.</p>
+      <p>The proof receipt matches. Check that the contract executed batch 24, then check finality on Core.</p>
     </div>
     <div className="proof-mismatch">
       <strong>Mismatch · Settlement rejected</strong>
@@ -60,7 +61,7 @@ Check [network status](../intro/status.mdx) for availability. For a specific bat
 
 ### How direct verification works
 
-The GKR protocol reduces a claim about a computation to checks on its circuit layers. WHIR checks claims about the polynomials used to represent that computation, with commitments built from hashes. The NEVM verifier checks the proof and records the verified batch hash. The settlement contract checks that hash against the expected input. The security of the deployed verifier depends on its parameters and implementation. [Proof system background](https://www.zksync.io/blog/introducing-airbender-prime) · [WHIR paper](https://eprint.iacr.org/2024/1586)
+The GKR protocol reduces a claim about a computation to checks on its circuit layers. WHIR checks claims about the polynomials used to represent that computation, with commitments built from hashes. Core runs the native verifier on the proof sidecar. The NEVM contract derives the expected receipt ID and queries the proof index at `0x67`. [Receipt encoding and lookup](./native-proofs.mdx#what-nevm-verifies) The security of the deployed verifier depends on its parameters and implementation. [Proof system background](https://www.zksync.io/blog/introducing-airbender-prime) · [WHIR paper](https://eprint.iacr.org/2024/1586)
 
 ## How to verify settlement
 
@@ -74,45 +75,51 @@ The NEVM `0x63` precompile checks whether a digest is registered. To identify a 
 
 ## SYS collateral, issuance, and gas
 
-SYS is the native balance on zkSYS. The zkSYS token is a separate 18-decimal ERC-20 issued on the Edgechain. In the reference design, native SYS staked on zkSYS and eligible Core Sentry collateral determine how accounts share scheduled zkSYS issuance. Wallets can use their issued or acquired zkSYS to prepay execution fees through the gas tank. [Token contract](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/SyscoinZKSYSToken.sol)
+When proving falls behind, independent workers can share the backlog. The reference design rewards operators already committed to Syscoin for doing this work. **SYS** stake and eligible Sentry collateral set reward weight. Senior Sentries can earn a service bonus for accepted duties. Both rewards are paid in **zkSYS**, a separate ERC-20 token that users can deposit in the Gas Tank to pay execution fees. Sending 80 SYS still requires 80 SYS. Check [which contracts and roles are active](../reference/zksys.mdx#inspect-issuance-and-gas-credit) before relying on either rewards or prepaid gas.
 
 ```mermaid
 flowchart TB
     accTitle: Reference contracts — how SYS stake can lead to a zkSYS gas payment
-    accDescr: Vault stake and observed Sentry collateral determine reward weight. Eligible accounts can claim scheduled zkSYS, deposit it for gas credit, and spend that credit on eligible fees. Base fees create surplus available to burn.
+    accDescr: Vault stake and Sentry membership determine reward weight. An account can claim zkSYS and deposit it for gas credit. The payer receives the refund and the fee collector receives the tip. Burning base fee credit leaves surplus zkSYS for a separate burn.
     Stake["Native SYS stake<br/>in the Edgechain vault"] --> Weight["Eligible reward weight"]
     Core["Eligible Sentry collateral<br/>observed through NEVM"] --> Weight
-    Weight --> Issuer["Reference issuer contract<br/>Claim scheduled zkSYS issuance"]
+    Weight --> Issuer["Claim scheduled zkSYS"]
     Issuer --> Tank["Deposit zkSYS for gas credit"]
     Tank --> Charge["Pay an eligible execution fee"]
-    Charge --> Refund["Refund and priority tip<br/>remain as credits"]
-    Charge --> Burn["Consumed credit frees<br/>tokens for a later burn"]
+    Charge --> Refund["Refund to payer<br/>Tip to fee collector"]
+    Charge --> Burn["Burn base fee credit"]
+    Burn --> Surplus["Burn surplus zkSYS<br/>in a separate call"]
 ```
 
 ### Collateral and issuance
 
-1. **Stake native SYS.** The staking vault holds native SYS on zkSYS and reports an account's balance to the reward registry. A withdrawal lowers the account's stake and returns native SYS from its vault balance. [Native staking vault](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysNativeStakingVault.sol)
-2. **Recognize Core Sentry collateral.** The NEVM registry bridge derives collateral height from the registered Sentry address via precompile `0x62` and enqueues a membership observation for the Edgechain registry. Each relay samples the addresses supplied to it, so membership and reward weights depend on updates reaching zkSYS, including removals and replacements. The resulting weight can depend on collateral seniority and whether service accounting is active. [Registry bridge](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysRegistryBridge.sol) · [Membership registry](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysMembershipRegistry.sol)
-3. **Claim scheduled rewards.** The weight registry feeds periodic issuance accounting. Eligible accounts claim the rewards attributed to them and the issuer mints the ERC-20. The cumulative schedule applies 20%, 12%, and 8% of the remaining cap in the first three schedule years, then 5% per year, prorated over periods, subject to the 210 million zkSYS cap. SYS stake affects the share of this schedule. The token has its own supply and carries no contractual right to redeem it for SYS. [Reward weight registry](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysRewardWeightRegistry.sol) · [Issuer schedule and claims](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysIssuer.sol)
+1. **Check the stake.** Only SYS deposited in the [native staking vault](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysNativeStakingVault.sol) earns stake weight. A wallet balance alone earns none. Withdrawing lowers the stake and returns native SYS.
+2. **Check Sentry membership separately.** The [NEVM registry bridge](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysRegistryBridge.sol) looks up collateral height through `0x62` for each supplied address. Confirm that the [Edgechain registry](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysMembershipRegistry.sol) received the observation, including any removal or replacement. Check [active and pending weight](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysRewardWeightRegistry.sol) before calculating a share.
+3. **Check the claim.** The [issuer](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysIssuer.sol) mints zkSYS to the receiver the account specifies. With service accounting enabled, `claim` pays passive rewards and `claimServiceRewards` pays earned bonuses for specified periods. See the [worked example](./modular-alignment.mdx#who-gets-paid-for-a-proved-batch) and [issuance schedule](./modular-alignment.mdx#tapering-issuance-and-optional-gas-use).
 
 The reference configuration grants the issuer `MINTER_ROLE` and the Gas Tank `BURNER_ROLE`. Role administrators can change those assignments, and the proxy administrator can upgrade the token. [Token role checks](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/SyscoinZKSYSToken.sol)
 
 ### Paying execution fees
 
-1. **Fund gas credit.** With an ERC-20 allowance, `fund` deposits zkSYS for the caller. `fundFor` deposits for another account, and that recipient owns the resulting credit. The tank holds one atomic zkSYS unit for each atomic credit unit. A holder can withdraw unused credit as zkSYS. [Gas tank funding, typed balances, and withdrawals](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysGasTank.sol)
-2. **Precharge.** The bootloader validates the sender's native SYS balance first. An ordinary transaction needs enough native balance for its value and maximum fee requirement even when it ultimately pays from the tank. Sufficient tank credit and execution resources allow the bootloader to precharge credit at the same numeric atomic-unit fee amount. Otherwise it can pay in native SYS. This native balance check is distinct from reward-eligible Sentry collateral and vault stake. [Native balance validation](https://github.com/syscoin/zksync-os-server/blob/main/lib/revm_consistency_checker/src/syscoin_gas_tank.rs) · [zkSYS execution patches](https://github.com/syscoin/zksync-os-server/tree/main/scripts/patches)
-3. **Settle and burn.** The bootloader returns unused fee credit to the refund recipient and credits the operator's priority tip. The base fee and any applicable blob gas fee reduce the tank's aggregate credit obligation. The corresponding zkSYS stays in the tank as surplus until someone calls `burnSurplus()`. The charge and token burn are separate events. [zkSYS execution patches](https://github.com/syscoin/zksync-os-server/tree/main/scripts/patches) · [Surplus burn](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysGasTank.sol)
+For a self-paid [Frame](#wallets-and-post-quantum-account-authorization) in the chain 5757 design, the payer must cover the full fee reserve in one asset.
 
-The Gas Tank’s 1:1 accounting is between deposited zkSYS and gas credit. SYS and zkSYS prices are independent.
+1. **Fund the tank.** After approving the [Gas Tank](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysGasTank.sol), call `fund` for yourself or `fundFor` for another account. The recipient can withdraw unused credit as zkSYS. Each credit unit is backed by one atomic unit of zkSYS. This gives no right to redeem zkSYS for SYS.
+2. **Reserve the fee.** If `creditOf(payer)` covers the reserve, the entire fee comes from prepaid credit. Otherwise the payer needs enough native SYS for the entire reserve plus any SYS transfer. The two balances cannot be combined.
+3. **Settle the fee.** The payer gets the unused reserve back. The fee collector receives only the priority tip. Both use the selected asset. The base fee, including any applicable blob fee, burns. On the prepaid path this reduces `totalCredits()` while the backing zkSYS stays in the tank.
+4. **Check the backing.** Anyone can call `burnSurplus()` when the tank has burn permission and holds more zkSYS than outstanding credit. Only this separate burn reduces the ERC-20 supply.
+
+For example, reserve 12 credit units and refund 2. Of the 10 charged, the collector gets 2 and the remaining 8 burn, leaving 8 units of surplus backing. Where the RPC includes them, check `frameFeePaid` for the actual charge (10) and `frameFeeAsset` for `prepaidZkSys` or `nativeSys`. A missing asset field leaves the payment asset unknown.
 
 ## Sequencing, proving, and recovery
 
-- **Ordering and liveness.** A proof constrains the state transition that a verifier accepts. Timely inclusion still depends on the deployment's sequencer, DA publication, proving, and settlement paths.
+The sequencer orders transactions. A worker can prove one available batch while another proves the next. If the proof for batch 25 finishes first, the server still waits for the finalized receipt for batch 24 before it advances through 25. A senior Sentry’s [proving duties](./modular-alignment.mdx#who-gets-paid-for-a-proved-batch) give it no sequencing rights.
+
+Suppose one batch arrives each second and a proof takes two seconds. One worker falls behind. Two keep pace. A third can clear a backlog if enough independent jobs are ready. These times are illustrative. Measure batch preparation, publication, proof verification, [settlement and finality](#follow-an-application-transaction) separately. Even a finished proof can wait if the publisher lacks funds to submit it.
+
 - **Recovery.** To inspect published batch data, retrieve the encoded blobs and check their digests. To re-execute the original blocks, a replacement operator also needs the prior state, transactions, block context, protocol version and forced preimages. zkSYS keeps those inputs in its block replay archive and checks the replay against an authenticated history. [Replay inputs and recovery checks](./data-availability.mdx#what-can-someone-verify-a-week-later)
 - **Cross-chain messages.** Verify the message against the receiving contract's protocol and accepted settlement root. A source transaction receipt alone is insufficient evidence of destination delivery.
-- **Sentry proving.** The opt-in service lets eligible senior Sentries produce execution proofs. It pays bonuses for accepted work. A shared sequencer continues to order transactions. [Prover service design and rollout boundaries](https://github.com/syscoin/zksync-os-server/blob/main/docs/src/design/prover_service_v1.md)
 
-Use the [zkSYS command reference](../reference/zksys.mdx) to check the network, [inspect a deployment's issuance and gas contracts](../reference/zksys.mdx#inspect-issuance-and-gas-credit), or read the [DA lifecycle](data-availability.mdx) for retention, retrieval, and membership checks.
+Use the [zkSYS command reference](../reference/zksys.mdx) to check the network, [inspect a deployment's issuance and gas contracts](../reference/zksys.mdx#inspect-issuance-and-gas-credit), or read the [DA lifecycle](./data-availability.mdx) for retention, retrieval, and membership checks.
 
 ## Wallets and post-quantum account authorization
 

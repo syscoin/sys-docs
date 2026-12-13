@@ -1,8 +1,8 @@
 # Syscoin developer and agent reference
 
-> Public RPC endpoints, UTXO transaction tools, and network status for Syscoin Core, NEVM and zkSYS.
+> RPC endpoints, native proof checks, ChainLock finality, zkSYS rewards and network status for developers and agents.
 
-Check [deployment status](https://docs.syscoin.org/docs/intro/status) before interpreting a receipt. [Direct zkSYS settlement](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) verifies the application batch on NEVM. Check [native spend authorization](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending), the batch verifier and [ChainLock coverage](https://docs.syscoin.org/docs/architecture/post-quantum#what-a-full-node-verifies) separately.
+Check [deployment status](https://docs.syscoin.org/docs/intro/status) before interpreting a receipt. [Direct zkSYS settlement](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) records the application result on NEVM. Check [native spend authorization](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending), the batch verifier and [ChainLock coverage](https://docs.syscoin.org/docs/architecture/core#proof-of-work-and-finality) separately.
 
 ## Commands and references
 
@@ -48,7 +48,7 @@ syscoin-cli getblockheader "$tip"
 | Deploy a Solidity contract on Tanenbaum | [Foundry](https://docs.syscoin.org/docs/dev-resources/nevm/foundry) · [Hardhat](https://docs.syscoin.org/docs/dev-resources/nevm/hardhat) |
 | Check an unconfirmed Syscoin Platform Token payment | [Z-DAG status codes](https://docs.syscoin.org/docs/dev-resources/sys/z-dag) · [Local Core commands](https://docs.syscoin.org/docs/reference/core#z-dag-status) |
 | Retrieve a blob and verify its BLAKE2s digest | [Read and hash a Core blob](https://docs.syscoin.org/docs/reference/zksys#read-a-core-blob) |
-| Verify direct settlement | [Check the batch, proof, execution and finality](https://docs.syscoin.org/docs/reference/zksys#verify-settlement-on-syscoin) · [Compare two proofs](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) |
+| Verify direct settlement | [Check the batch, proof, execution and finality](https://docs.syscoin.org/docs/reference/zksys#verify-settlement-on-syscoin) · [Native proof checks and historical sync](https://docs.syscoin.org/docs/architecture/native-proofs) |
 | Check a transaction | [Read a zkSYS receipt and identify the settlement evidence](https://docs.syscoin.org/docs/reference/zksys#check-a-transaction-receipt) |
 | Check which features are live on the selected network | [Network status](https://docs.syscoin.org/docs/intro/status) · [Protocol glossary](https://docs.syscoin.org/docs/reference/glossary) · [Research and specifications](https://docs.syscoin.org/docs/reference/research) |
 | Inspect a funding proposal, vote, or treasury payment | [Governance commands](https://docs.syscoin.org/docs/guides/governance#inspect-proposals-and-the-schedule) · [Dynamic budget and payout example](https://docs.syscoin.org/docs/governance/dynamic-governance) |
@@ -120,7 +120,7 @@ receipt=$(jq -nc --arg tx "${tx_hash:?Set tx_hash to a transaction hash}" \
 printf '%s\n' "$receipt" | jq '{error, receipt: (.result | if . then {transactionHash, blockNumber, blockHash, status, logs} else null end)}'
 ```
 
-Check that `transactionHash` matches your request. A missing receipt leaves execution unconfirmed. A status of `0x0` means execution failed. For `0x1`, check the emitting contract and logs to confirm the expected action. Even a receipt from a block labeled `finalized` does not tell you which proof NEVM accepted.
+Check that `transactionHash` matches your request. A missing receipt leaves execution unconfirmed. A status of `0x0` means execution failed. For `0x1`, check the emitting contract and logs to confirm the expected action. Even if the app labels that block `finalized`, check separately whether NEVM matched the expected proof receipt and executed this batch.
 
 #### Find the batch containing the transaction
 
@@ -136,7 +136,7 @@ jq -nc --argjson block "$block_number" \
        commitment: .result.batch_info.commitment}'
 ```
 
-Confirm that the returned block range includes the receipt’s block. An error or a missing batch leaves the lookup unresolved.
+Confirm that the returned range includes the receipt’s block. This gives you a candidate batch. An RPC range alone cannot establish transaction inclusion. To check independently, match the transaction against the canonical block by hash, then use the [replay inputs](https://docs.syscoin.org/docs/architecture/data-availability#what-can-someone-verify-a-week-later) to reconstruct the batch from a known prior state and compare its commitment to the one recorded on L1. If any link is missing, report which part you could verify.
 
 #### Verify settlement on Syscoin
 
@@ -144,8 +144,200 @@ Use these checks for deployments configured to settle directly on NEVM. A Genesi
 
 1. **Identify the batch.** Match the chain ID, batch number and commitment to the settlement record. Check the ordered list of Core blob digests.
 2. **Check the data.** [Retrieve the blobs](https://docs.syscoin.org/docs/reference/zksys#read-a-core-blob) from Core or an archive. Hash the bytes and match the ordered identifiers to the batch commitment.
-3. **Check the verifier.** On NEVM, identify the settlement contract and verify that it accepted the expected batch input and executed that batch. A proof for another batch cannot establish this result. [Compare two proofs](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction)
+3. **Check the verifier.** On NEVM, identify the settlement contract and verify that it accepted the expected batch input and executed that batch. A proof for another batch cannot establish this result. [Compare two proofs](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) · [Native receipt encoding and replay](https://docs.syscoin.org/docs/architecture/native-proofs)
 4. **Check finality.** Match the NEVM settlement block to its Core anchor. Check that a verified ChainLock covers the anchor or a descendant. A lock covering only the data publication does not establish settlement finality. [Core finality checks](https://docs.syscoin.org/docs/reference/core#chainlocks-and-sentry-node-status)
+
+## Native proofs and historical sync
+
+[Canonical page](https://docs.syscoin.org/docs/architecture/native-proofs)
+
+Live Core nodes check a batch proof as it arrives. A node joining later can verify that the receipt belongs to finalized history without downloading an old proof. **Repeating the proof check still requires a matching proof.**
+
+This page describes the native proof integration. Check [network status](https://docs.syscoin.org/docs/intro/status) and the rules active at the block in question. Core applies these rules only once both PoDA and post-quantum activation heights have been reached. A network with ordinary [blob publication](https://docs.syscoin.org/docs/architecture/data-availability) can still lack native proof support.
+
+### What Core verifies
+
+A *sidecar* travels alongside a transaction. The block that includes the transaction is its *carrier*. The transaction retains a small commitment even when a node deletes the sidecar.
+
+| Publication | What a live Core node checks | What the transaction retains |
+| --- | --- | --- |
+| Batch data | Hash the encoded blob with the selected algorithm and compare it with the expected digest. | A 32-byte blob digest for the zkSYS encoding. |
+| Native proof | Run the native verifier on the full proof and match the verified outputs to the receipt. | A 33-byte typed receipt. |
+
+For a native proof, `CheckNativeReceipt` calls `sysnat_verify`. The proof must be nonempty, a multiple of four bytes and at most 2 MiB. The verifier consumes the proof and returns two 32-byte values in order. The recursion hash identifies the program and its recursion schedule. The statement identifies what that program proved about the batch.
+
+```text
+id          = Keccak256(recursionHash || batchStatement)
+coreReceipt = 0x02 || id
+```
+
+The digest covers the **verified result**. Two proofs of that result under the same program can have the same receipt. Hashing the proof file will therefore give the wrong identifier. The 33 bytes exclude transaction framing, block data and the separate batch data commitments.
+
+### What NEVM verifies
+
+In the [direct settlement path](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction), the Executor derives the expected statement from the committed batches. The contract verifier uses the configured recursion hash and one public input. Its proof array is empty because Core received the proof.
+
+1. Compute `id = keccak256(abi.encode(RECURSION_HASH, publicInput))` using the expected 32-byte values.
+2. Call `receipt(bytes32)` at `0x67` with the **32-byte ID** in the settlement block’s chain context. Require a nonzero ID and an exact 32-byte match. A zero result, missing response or failed call leaves the check unsatisfied. The [data lookup at 0x63](https://docs.syscoin.org/docs/reference/zksys#check-nevm-registration) answers a separate question.
+3. Check the NEVM execution event for the intended chain and batch. Find the Core block anchoring that execution and verify [ChainLock coverage](https://docs.syscoin.org/docs/architecture/core#proof-of-work-and-finality) of that block.
+
+For example, suppose the proof is published at height 100 and the latest lock is on that block. A settlement anchored at 103 is still open to reorganization. A lock at 105 covers both only if both blocks are ancestors of that exact locked block. A proof receipt alone says nothing about which worker earned a [service reward](https://docs.syscoin.org/docs/architecture/modular-alignment#who-gets-paid-for-a-proved-batch).
+
+#### Check a native receipt at a specific block
+
+On a deployment with the native index enabled, use a node that can serve the historical NEVM state. Set `recursion_hash` and `batch_statement` to the expected 32-byte hex values, `nevm_rpc` to the NEVM endpoint and `settlement_block` to the execution block number. Use the canonical block hash to confirm the same branch before and after a number-based lookup.
+
+```bash
+encoded=$(cast abi-encode 'inputs(bytes32,bytes32)' "$recursion_hash" "$batch_statement")
+id=$(cast keccak "$encoded")
+cast call --rpc-url "$nevm_rpc" --block "$settlement_block" \
+  0x0000000000000000000000000000000000000067 'receipt(bytes32)(bytes32)' "$id"
+```
+
+Compare the return value with the nonzero `id`. This reads the index at the end of the block. To establish what the contract accepted during execution, check the transaction and event logs as well. A lookup at the latest tip can reflect a later publication.
+
+### When a node can omit the bytes
+
+Three decisions use different clocks. **Median time past (MTP)** comes from block timestamps. Advancing a local clock does not make a recent proof historical under these rules.
+
+| Decision | Time since publication | Required evidence |
+| --- | --- | --- |
+| Require the bytes | **Up to 2 hours**, inclusive, by reference MTP | During normal block validation a lock cannot replace recent bytes. Core checks any supplied sidecar at any age. |
+| Allow pruning | **More than 6 hours** by accepted lock MTP | The lock must cover the carrier on the active chain. A later publication of the same key can extend retention. |
+| Omit bytes in ordinary relay | **More than 8 hours** by qualified best header MTP | The carrier must also satisfy the six-hour expiry test on that finalized branch. |
+
+For the two-hour check, Core uses the best header when it passes header validation, has sufficient cumulative work, has no ChainLock conflict and descends from the carrier. If it does not qualify, Core uses the active tip for an active carrier, or the carrier itself otherwise. A header on another branch cannot age out a required proof. The eight-hour test always requires a qualified best header.
+
+#### What happens during initial sync?
+
+A new node can request a stripped historical block provisionally once the eight-hour header test passes. If a sidecar is missing, Core records the unchecked publication when it connects the block. Download progress and readiness are separate.
+
+- **Bytes available.** The node can check the missing data locally.
+- **Old bytes unavailable.** To clear the outstanding history check through finality, the carrier must be an ancestor of the accepted lock or the locked block itself. The lock must in turn be on the connected chain.
+- **Recent bytes missing.** If the unchecked carrier is still within two hours of the connected tip by MTP, Core needs the bytes even with a lock.
+
+Core stays in initial sync and withholds local signing while this history is unresolved. After initial sync, accepting an older omission requires a previous local check or authenticated finality covering that history. The eight-hour rule controls automatic omission in transport. It does not grant finality.
+
+For example, suppose the best header is nine hours ahead of a publication but the newest lock is still **before** it. A joining node can download the stripped block. It cannot finish sync on that evidence alone. A later accepted lock covering the publication can resolve the historical gap even before the separate pruning threshold is met.
+
+### What protects a joining node?
+
+The node checks header work, block ancestry and the authority of the certificates it accepts. A certificate cannot waive live validation of a required proof. A synchronized node also restricts [which competing branch a live certificate can select](https://docs.syscoin.org/docs/architecture/core#live-chainlocks). That live window alone cannot authenticate a fresh node’s starting history. Recovery uses the [activation boundary and historical certificate rules](https://docs.syscoin.org/docs/architecture/post-quantum#checkpoints-and-recovery).
+
+When a node skips a proof, it relies on the network’s live validation and finality assumptions for that computation. It can establish which receipt the chain accepted. It cannot recover the proof from the receipt or independently recheck its validity without a matching proof.
+
+### How to repeat the check
+
+On a Core node supporting native receipts, supply the full typed receipt as 66 hex characters beginning with `02`. The final argument requests the sidecar. Here `id` is the hex value derived above, including its `0x` prefix.
+
+```bash
+core_receipt="02${id#0x}"
+syscoin-cli getnevmblobdata "$core_receipt" true
+```
+
+If retained, the `data` field contains the proof in hex. Decode it, run the matching native verifier and compare the derived typed receipt to the carrier transaction. If the node has pruned the bytes, retrieve a matching proof from an archive. Keep the verifier configuration and batch inputs too. [Replaying the application](https://docs.syscoin.org/docs/architecture/data-availability#what-can-someone-verify-a-week-later) additionally needs the ordered batch data and prior state.
+
+For implementation review, trace `ProcessNEVMData` and `CheckMissingPoDA` at block connection, `OmitHistoricalPoDA` for relay, `HasUncoveredPoDA` for initial sync and `LimitPoDACarrierPruning` for block retention. Check the implementation running on the target network against the [deployment information](https://docs.syscoin.org/docs/intro/status).
+
+## Syscoin Core and NEVM
+
+[Canonical page](https://docs.syscoin.org/docs/architecture/core)
+
+### Proof of work and finality
+
+Proof of work gives Core the basis for choosing among valid candidate histories. Once a node accepts and enforces a ChainLock, it also requires new blocks to descend from the locked block. A node can therefore follow a growing tip while blocks above the last ChainLock are still awaiting finality. To check whether a deposit is covered, verify that its block is the locked block itself or one of its ancestors. [ChainLock implementation](https://github.com/syscoin/syscoin/blob/master/src/llmq/quorums_chainlocks.cpp) · [Core commands](https://docs.syscoin.org/docs/reference/core)
+
+### What survives a finality outage
+
+| Condition | Core behavior |
+| --- | --- |
+| The node has no accepted ChainLock | It selects the valid chain with the most work. |
+| New ChainLocks stall | It can accept valid descendants of the last locked block. Confirmation by a fresh ChainLock waits for Sentry voting to recover. |
+| A candidate conflicts with an enforced ChainLock | It rejects the candidate regardless of its accumulated work. |
+
+### Which competing branch can a new lock select?
+
+The [post-quantum ChainLock rules](https://docs.syscoin.org/docs/architecture/post-quantum#what-a-full-node-verifies) limit what a **new live certificate** can select on a synchronized node. An accepted lock continues to protect its history as the signing window moves forward.
+
+1. Derive the latest eligible target height `H` from the active tip and signing schedule. The candidate must be at exactly `H`. A late certificate for an older round fails live admission.
+2. Let `L` be the signing lag. At height `H − L`, the candidate and the active chain must contain the **same block hash**. This boundary is measured from the target, even when the tip has advanced beyond the first signing height.
+3. Check the certificate’s authority and preserve the last durably accepted lock. The candidate chain must independently pass the difficulty, proof of work, AuxPoW where used, and block validation rules, including required [live sidecar checks](https://docs.syscoin.org/docs/architecture/native-proofs#what-core-verifies).
+
+For example, suppose the latest eligible target is 1,000 and the lag is five. A branch that shares block 995 and diverges at 996 passes the ancestry test. One with a different block at 995 fails it. The first branch can still fail another check, including a conflict with an accepted lock.
+
+The window limits certificate admission. It places no fixed depth limit on work-based reorganizations **above** the last lock during an outage. A smaller miner can win a short race by chance. Even a majority of the work cannot make an enforcing node accept a branch that removes its locked block. [Proof-of-work probabilities](https://bitcoin.org/bitcoin.pdf#page=6)
+
+`IsLiveChainLockCandidateAdmissible` checks the height and shared ancestor. [Historical certificate recovery](https://docs.syscoin.org/docs/architecture/post-quantum#checkpoints-and-recovery) and [initial sync without old sidecars](https://docs.syscoin.org/docs/architecture/native-proofs#historical-sync) have separate requirements.
+
+## zkSYS and Edgechains
+
+[Canonical page](https://docs.syscoin.org/docs/architecture/zksys)
+
+### SYS collateral, issuance, and gas
+
+When proving falls behind, independent workers can share the backlog. The reference design rewards operators already committed to Syscoin for doing this work. **SYS** stake and eligible Sentry collateral set reward weight. Senior Sentries can earn a service bonus for accepted duties. Both rewards are paid in **zkSYS**, a separate ERC-20 token that users can deposit in the Gas Tank to pay execution fees. Sending 80 SYS still requires 80 SYS. Check [which contracts and roles are active](https://docs.syscoin.org/docs/reference/zksys#inspect-issuance-and-gas-credit) before relying on either rewards or prepaid gas.
+
+
+#### Collateral and issuance
+
+1. **Check the stake.** Only SYS deposited in the [native staking vault](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysNativeStakingVault.sol) earns stake weight. A wallet balance alone earns none. Withdrawing lowers the stake and returns native SYS.
+2. **Check Sentry membership separately.** The [NEVM registry bridge](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysRegistryBridge.sol) looks up collateral height through `0x62` for each supplied address. Confirm that the [Edgechain registry](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysMembershipRegistry.sol) received the observation, including any removal or replacement. Check [active and pending weight](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysRewardWeightRegistry.sol) before calculating a share.
+3. **Check the claim.** The [issuer](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysIssuer.sol) mints zkSYS to the receiver the account specifies. With service accounting enabled, `claim` pays passive rewards and `claimServiceRewards` pays earned bonuses for specified periods. See the [worked example](https://docs.syscoin.org/docs/architecture/modular-alignment#who-gets-paid-for-a-proved-batch) and [issuance schedule](https://docs.syscoin.org/docs/architecture/modular-alignment#tapering-issuance-and-optional-gas-use).
+
+The reference configuration grants the issuer `MINTER_ROLE` and the Gas Tank `BURNER_ROLE`. Role administrators can change those assignments, and the proxy administrator can upgrade the token. [Token role checks](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/SyscoinZKSYSToken.sol)
+
+#### Paying execution fees
+
+For a self-paid [Frame](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization) in the chain 5757 design, the payer must cover the full fee reserve in one asset.
+
+1. **Fund the tank.** After approving the [Gas Tank](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysGasTank.sol), call `fund` for yourself or `fundFor` for another account. The recipient can withdraw unused credit as zkSYS. Each credit unit is backed by one atomic unit of zkSYS. This gives no right to redeem zkSYS for SYS.
+2. **Reserve the fee.** If `creditOf(payer)` covers the reserve, the entire fee comes from prepaid credit. Otherwise the payer needs enough native SYS for the entire reserve plus any SYS transfer. The two balances cannot be combined.
+3. **Settle the fee.** The payer gets the unused reserve back. The fee collector receives only the priority tip. Both use the selected asset. The base fee, including any applicable blob fee, burns. On the prepaid path this reduces `totalCredits()` while the backing zkSYS stays in the tank.
+4. **Check the backing.** Anyone can call `burnSurplus()` when the tank has burn permission and holds more zkSYS than outstanding credit. Only this separate burn reduces the ERC-20 supply.
+
+For example, reserve 12 credit units and refund 2. Of the 10 charged, the collector gets 2 and the remaining 8 burn, leaving 8 units of surplus backing. Where the RPC includes them, check `frameFeePaid` for the actual charge (10) and `frameFeeAsset` for `prepaidZkSys` or `nativeSys`. A missing asset field leaves the payment asset unknown.
+
+### Sequencing, proving, and recovery
+
+The sequencer orders transactions. A worker can prove one available batch while another proves the next. If the proof for batch 25 finishes first, the server still waits for the finalized receipt for batch 24 before it advances through 25. A senior Sentry’s [proving duties](https://docs.syscoin.org/docs/architecture/modular-alignment#who-gets-paid-for-a-proved-batch) give it no sequencing rights.
+
+Suppose one batch arrives each second and a proof takes two seconds. One worker falls behind. Two keep pace. A third can clear a backlog if enough independent jobs are ready. These times are illustrative. Measure batch preparation, publication, proof verification, [settlement and finality](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) separately. Even a finished proof can wait if the publisher lacks funds to submit it.
+
+- **Recovery.** To inspect published batch data, retrieve the encoded blobs and check their digests. To re-execute the original blocks, a replacement operator also needs the prior state, transactions, block context, protocol version and forced preimages. zkSYS keeps those inputs in its block replay archive and checks the replay against an authenticated history. [Replay inputs and recovery checks](https://docs.syscoin.org/docs/architecture/data-availability#what-can-someone-verify-a-week-later)
+- **Cross-chain messages.** Verify the message against the receiving contract's protocol and accepted settlement root. A source transaction receipt alone is insufficient evidence of destination delivery.
+
+Use the [zkSYS command reference](https://docs.syscoin.org/docs/reference/zksys) to check the network, [inspect a deployment's issuance and gas contracts](https://docs.syscoin.org/docs/reference/zksys#inspect-issuance-and-gas-credit), or read the [DA lifecycle](https://docs.syscoin.org/docs/architecture/data-availability) for retention, retrieval, and membership checks.
+
+## Enshrine or align?
+
+[Canonical page](https://docs.syscoin.org/docs/architecture/modular-alignment)
+
+### Who gets paid for a proved batch?
+
+A [native proof receipt](https://docs.syscoin.org/docs/architecture/native-proofs#what-core-verifies) identifies the statement and proof configuration. It identifies no worker and triggers no payout. In the direct settlement test, the Sentry operator signs a duty record with the assignment, slot and receipt ID. After proof acceptance the service credits the subscribed Sentry account once for that batch. The test simulates the proof index and cross-chain delivery. Check [network status](https://docs.syscoin.org/docs/intro/status) before counting on payments.
+
+The reference contracts separate three calculations.
+
+1. **Passive weight** adds active vault stake to at most 100,000 units of eligible Sentry weight. [Weight registry](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysRewardWeightRegistry.sol)
+2. **Admission** requires a completed duty quota, a valid subscription and a fresh membership observation. At 210,240 Core blocks of collateral age, a senior Sentry can qualify for 35,000 units of bonus weight in a future period. At 525,600 blocks the bonus rises to 100,000. These thresholds apply to the [service registry](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysProverServiceRegistryV1.sol).
+3. **Payment** depends on the fraction of duties credited during the paid period. The [issuer](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysIssuer.sol) divides the period budget by total passive and admitted bonus weight, then applies that fraction only to the account’s bonus.
+
+In the [service accounting test](https://github.com/syscoin/zksync-os-server/blob/main/contracts/test/ZkSysServiceLifecycle.t.sol), Alice and Bob each have 100,000 units of passive weight and Alice qualifies for 35,000 bonus units. For the same 235,000 total weight, assume a budget of **235 zkSYS** and a quota of two duties. The table shows amounts in zkSYS.
+
+| Duties credited to Alice’s operator | Alice’s passive share | Bob’s passive share | Service bonus earned | Unearned |
+| --- | ---: | ---: | ---: | ---: |
+| 2 of 2 | 100 | 100 | 35 | 0 |
+| 1 of 2 | 100 | 100 | 17.5 | 17.5 |
+
+With one credited duty Alice can claim 117.5 zkSYS. Bob still earns 100 zkSYS. The remaining 17.5 zkSYS stays unminted. Adding workers can [increase proving capacity](https://docs.syscoin.org/docs/architecture/zksys#sequencing-proving-and-recovery) without changing who orders transactions.
+
+Reward weight, voting rights, and upgrade authority are separate grants of power. Core’s Sentries vote on treasury proposals. The Edgechain token supports delegated votes. In the reference configuration the issuer holds the mint role, the token administrator can govern role assignments, and the proxy administrator’s owner controls upgrades. Check the [deployed network and contracts](https://docs.syscoin.org/docs/intro/status) before assuming those roles apply. [Core governance](https://docs.syscoin.org/docs/guides/governance) · [Token roles and delegation](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/SyscoinZKSYSToken.sol) · [Proxy ownership](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysProxyAdmin.sol)
+
+### Tapering issuance and optional gas use
+
+Bitcoin’s [mining subsidy](https://github.com/bitcoin/bips/blob/master/bip-0042.mediawiki) halves every 210,000 blocks. Each year the [zkSYS issuer](https://github.com/syscoin/zksync-os-server/blob/main/contracts/src/zksys/ZkSysIssuer.sol) subtracts all previously scheduled rewards from the **210 million zkSYS cap**. It schedules 20% of the remainder in year one, 12% in year two, 8% in year three and 5% each year thereafter, prorated across periods. Year one schedules 42 million zkSYS. Year two schedules 12% of 168 million, or 20.16 million zkSYS.
+
+An unearned bonus or a [burn of surplus Gas Tank backing](https://docs.syscoin.org/docs/architecture/zksys#paying-execution-fees) cannot increase the next year’s allowance. The issuer tracks what it already scheduled, even when fewer tokens circulate. The fee calculation uses the same number of atomic units for either asset. SYS and zkSYS can trade at different prices. [Compare rollup economics](https://docs.syscoin.org/docs/architecture/comparison#rollup-economics-and-collateral)
 
 ## NEVM JSON-RPC
 
@@ -319,7 +511,7 @@ How can both labs check the result without relying on the booking service? This 
 
 1. **Execution.** The app gives the labs a receipt for 80 SYS. They can check the recipient and balance. The app groups the payment with others in batch 24.
 2. **Publication.** The app publishes the batch data on **Syscoin Core**. Either lab can save a copy and check it later against the digital fingerprint on the chain.
-3. **Settlement.** A contract on **NEVM**, Syscoin’s smart contract layer, checks a zero-knowledge proof for batch 24. The proof lets it verify that the app followed the rules without repeating every payment. A proof for batch 25 fails this check.
+3. **Settlement.** Core checks a zero-knowledge proof that the app followed its rules. A contract on **NEVM**, Syscoin’s smart contract layer, matches [the proof receipt](https://docs.syscoin.org/docs/architecture/native-proofs) to batch 24. A receipt for batch 25 fails this check.
 4. **Finality.** The result belongs to a block, one entry in the chain’s history. Once a **ChainLock** covers that block on Core, computers checking the chain reject any competing history that leaves it out.
 
 The payment can be final even if clouds spoiled the observation. The labs still need [evidence of what happened at the telescope](https://docs.syscoin.org/docs/intro/human-and-ai#what-counts-as-a-truth-state).
@@ -335,7 +527,7 @@ Mining requires computing power. With **merge mining**, miners can reuse the wor
 ### Current Research & Development
 
 - **Post-quantum ChainLocks.** SLH-DSA authenticates Sentry operators, and WOTS+ keys sign scheduled ChainLock votes. [Certificate verification](https://docs.syscoin.org/docs/architecture/post-quantum#what-a-full-node-verifies)
-- **zkSYS.** An Edgechain executes application transactions and publishes batch data to Core. In the direct settlement design, a contract on NEVM verifies the proof for that batch. [zkSYS architecture](https://docs.syscoin.org/docs/architecture/zksys) · [Genesis quickstart](https://docs.syscoin.org/docs/reference/zksys#start-on-zksys-genesis)
+- **zkSYS.** An Edgechain executes application transactions and publishes batch data to Core. In the direct settlement design, Core checks the proof and a contract on NEVM matches the receipt to that batch. [zkSYS architecture](https://docs.syscoin.org/docs/architecture/zksys) · [Genesis quickstart](https://docs.syscoin.org/docs/reference/zksys#start-on-zksys-genesis)
 - **Spending keys.** A [native Core payment](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) can require a hash-based signature under the upgrade rules. The zkSYS Frame account design replaces the exposed key after authorization. [Account validation and key rotation](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization)
 - **Bitcoin bridge.** The proposed bridge uses Syscoin block references recorded in Bitcoin coinbases to detect conflicting histories during a withdrawal. [Bitcoin bridge research](https://docs.syscoin.org/docs/architecture/bitcoin-bridge)
 
@@ -361,7 +553,7 @@ Syscoin Core and NEVM share one settlement history. A zkSYS receipt shows execut
 | [Core spending](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) | **Integration.** Check which spending policies Core enforces on your network. P2MR preparation, SHRINCS payment activation and post-quantum ChainLocks have separate requirements. |
 | [Post-quantum ChainLocks](https://docs.syscoin.org/docs/architecture/post-quantum) | **Regtest.** Core verifies hash-based Sentry votes directly. No activation height is set for mainnet. |
 | [NEVM data availability lookup](https://docs.syscoin.org/docs/reference/zksys#check-nevm-registration) | **Released.** Contracts query recent data registrations through the NEVM precompile at `0x63`. Check the Core publication separately for its block and ChainLock coverage. |
-| [Direct zkSYS settlement](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) | **Integration.** A contract on NEVM checks the GKR/WHIR proof against the expected application batch. Verify the contract, proof type and verification key used by the deployment. |
+| [Direct zkSYS settlement](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) | **Integration.** In the [native proof path](https://docs.syscoin.org/docs/architecture/native-proofs), Core verifies the GKR/WHIR proof and NEVM checks its receipt. Confirm Core activation, the NEVM proof index at `0x67` and the settlement contract’s recursion hash before using this path. |
 | [Frame accounts](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization) | **Integration on zkSYS, planned for NEVM.** The native zkSYS account policy uses SHRINCS and replaces its key commitment on authorization. Check the account’s actual validation and recovery rules. |
 | [zkSYS issuance and gas credit](https://docs.syscoin.org/docs/architecture/zksys#sys-collateral-issuance-and-gas) | **Reference design.** Eligible SYS stake or Sentry collateral sets reward weight. The separate zkSYS token can fund eligible fees through the Gas Tank where the contracts are deployed and configured. |
 | [Bitcoin withdrawals](https://docs.syscoin.org/docs/architecture/bitcoin-bridge#from-detection-to-enforcement-on-bitcoin) | **Research.** The proposed bridge uses a conflicting Syscoin history referenced in a Bitcoin coinbase to challenge a withdrawal. Witness encryption is a separate research direction. |
