@@ -47,6 +47,21 @@ The [native integration experiment](https://github.com/syscoin/zksync-airbender/
 
 These times exclude network settlement and finality. The planning figure of **20 transfers/s per active prover** is a target for comparable work. An idle Sentry contributes no proving capacity. With enough independent batches, aggregate proving capacity can approach the sum of the workers’ rates. The sustainable transaction rate also depends on sequencing, bytes per batch, proof size, verification time and settlement capacity. Adding provers does not increase the block budget.
 
+### What if each proof covers more payments?
+
+Adding provers helps with a queue of independent jobs. Batching more payments per proof can also conserve publication slots. A [separate paired measurement](https://github.com/syscoin/zksync-airbender/blob/cc8c7b573da0f5b721fb48d8739fe5c3af8a5c04/docs/native_ext6.md#benchmark-reference) ran two synthetic workloads with the same one-pass configuration and experimental fee accounting on one RTX 5090.
+
+| ERC-20 transfers | Proving stages | Raw native proof |
+| ---: | ---: | ---: |
+| 320 | 39.830 s | 1,403,796 bytes |
+| 3,840 | 306.798 s | 1,403,572 bytes |
+
+The second proof covered **12 times as many transfers** in almost the same space. Both raw proofs fit the 2 MiB size limit. The larger job took about 7.7 times as long to prove and produced 136,380 serialized bytes of batch data. A raw proof size excludes that data and transaction framing.
+
+For a packing example, assume each job needs one data slot and one proof slot. Twelve jobs of 320 transfers would use 24 of 32 slots. One job of 3,840 would use two. This models publication space only. The limit varies with the workload, job size and program, and an app that waits to fill a bigger batch may delay the first payment. Keep the paired measurement separate from the warm-queue timing above.
+
+### Proof soundness
+
 The [GKR and WHIR design](./zksys.mdx#how-direct-verification-works) targets about **140 bits of soundness**. The [native parameter notes](https://github.com/syscoin/zksync-airbender/blob/cc8c7b573da0f5b721fb48d8739fe5c3af8a5c04/docs/native_ext6.md#L9-L14) distinguish a 152-bit per-term budget from a bound on the complete proof. A full estimate needs to account for repetitions, composition, recursion, hash assumptions and the precise program and parameters being verified. The timing experiment establishes no such bound.
 
 ## What NEVM verifies
