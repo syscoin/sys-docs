@@ -73,6 +73,49 @@ The proof binds execution to the batch’s ordered blob IDs. To inspect the byte
 
 The NEVM `0x63` precompile checks whether a digest is registered. To identify a specific publication and verify its finality, find its transaction in a canonical Core block and check the block’s ancestry against an accepted ChainLock. [NEVM membership check](../reference/zksys.mdx#check-nevm-registration)
 
+## Wallets and post-quantum account authorization
+
+The native zkSYS Frame account design separates authorization from execution. An account holds a commitment to its next signing key. To authorize an action, the wallet supplies the public key, a SHA-256 SHRINCS signature and a new commitment. The account checks the current key and signature and retires the exposed authority when authorization succeeds. An account can keep its address across key changes.
+
+In the [Pali account design](https://github.com/syscoin/pali-wallet/pull/1660), the EVM address is 160 bits. A deployed account stores a **separate 256-bit owner commitment** binding the chain ID, rotation counter, salt and public key. The wallet signs the next commitment. A successful authorization updates it before the application runs, so a reverted application call can still leave the new key in force. Read the account’s current commitment before signing again. Prefunding an undeployed address does not install that policy.
+
+[Compare the security assumptions](./post-quantum.mdx#security-levels) for a hidden commitment and a revealed signing key. Custom validators and recovery paths can have different rules. The same frame approach is planned for NEVM. Check the deployed account before assuming rotation is enforced. The [draft frame transaction format](https://eips.ethereum.org/EIPS/eip-8141) does not specify a particular signature or rotation policy. [Native Core spending](./post-quantum.mdx#native-spending) uses a separate output policy.
+
+### How much does a compact signature cost? {#compact-signature-cost}
+
+In the [zkSYS Frame integration](https://github.com/syscoin/zksync-os/pull/34), checking a compact SHRINCS signature at depths 1–8 costs **10,000 gas plus 100 for warm access**. The sender pays the signed verification gas limit. The witness, account operations and application call contribute separately to the transaction cost. [Pali](https://github.com/syscoin/pali-wallet/pull/1660) uses 548, 564 or 580 signature bytes at depths 1–3.
+
+A separate execution test measured an extra depth-four compact signature check at **206,730 guest cycles**, about **16% fewer** than the **245,594** for ECDSA public-key recovery. Both include call overhead. The zkSYS virtual machine delegates SHA-256 rounds to a dedicated circuit. [Test workload and measurements](https://github.com/syscoin/zksync-os/pull/34)
+
+### What reaches Core?
+
+The app checks each signature. Core receives the encoded changes and a separate proof. The size of the changes depends on what the application writes.
+
+**1,000 swaps.** We executed the same 1,000 swaps four times with different SHA-256 SHRINCS signatures. Each run used 1,000 synthetic accounts, each signing one native Frame transaction. Each trader sold 1,000 units of A for at least 990 units of B. All orders filled. The [batch replay](https://github.com/syscoin/zksync-os/blob/6f909bf759e343e4a60699840bf11d82fbc8385f/forward_system/src/run/mod.rs#L457) reproduced that run’s 100 block hashes.
+
+| Signed orders by signature type | Bytes |
+| --- | ---: |
+| Compact, first slot (548 B) | 906,000 |
+| Compact, second slot (564 B) | 922,000 |
+| Compact, third slot (580 B) | 938,000 |
+| Stateless (5,777 B) | 6,135,000 |
+
+**The Core data blob measured 120,431 bytes in all four runs.** The encoder stored 120,400 bytes of batch data and a 31-byte prefix. The contents differed, so each blob had its own 32-byte BLAKE2s identifier. The pool ended with the same reserves in every run.
+
+For the first compact slot, signatures accounted for 548,000 of the 906,000 signed bytes. The first ten swaps added 10,000 A to the pool. The encoder recorded that increase once. The signed orders took **7.52 times** the space of the [encoded data blob](https://github.com/syscoin/zksync-os-server/blob/74ce1239d78f1ffefcd79232856418c4584a1635/lib/batch_types/src/syscoin_poda.rs#L12-L38). Each run stopped at proof input generation. The comparison excludes proof bytes, receipts and surrounding block data. Applications that explicitly publish signatures in messages would include those bytes in the data.
+
+**320 transfers.** In a separate test, each of 32 blocks carried ten signed transfers. The 320 depth-four signatures occupied **190,720 bytes** in the execution inputs (596 bytes each). The [publication encoder](https://github.com/syscoin/zksync-os/blob/34194ed65f27c15beb460c536b4ee3474fdb641d/basic_bootloader/src/bootloader/block_flow/zk/post_tx_op/mod.rs#L74-L92) recorded the net changes for each block.
+
+| Per block | Bytes |
+| --- | ---: |
+| Header and counts | 54 |
+| Sender nonce and fee balance | 40 |
+| One net token debit | 35 |
+| Ten recipient credits | 350 |
+| **Total** | **479** |
+
+The transfer batch contained **15,328 bytes** before the [31-byte prefix](https://github.com/syscoin/zksync-os-server/blob/2411c04f0c2334bc201f13c20e19369568342332/lib/batch_types/src/syscoin_poda.rs#L3-L38). The signatures stayed in the execution inputs. Application code, stored values, logs and messages can change the total. The [proof](./native-proofs.mdx#proof-size) goes in a separate publication.
+
 ## SYS collateral, issuance, and gas
 
 When proving falls behind, independent workers can share the backlog. The reference design rewards operators already committed to Syscoin for doing this work. **SYS** stake and eligible Sentry collateral set reward weight. Senior Sentries can earn a service bonus for accepted duties. Both rewards are paid in **zkSYS**, a separate ERC-20 token that users can deposit in the Gas Tank to pay execution fees. Sending 80 SYS still requires 80 SYS. Check [which contracts and roles are active](../reference/zksys.mdx#inspect-issuance-and-gas-credit) before relying on either rewards or prepaid gas.
@@ -120,9 +163,3 @@ Suppose one batch arrives each second and a proof takes two seconds. One worker 
 - **Cross-chain messages.** Verify the message against the receiving contract's protocol and accepted settlement root. A source transaction receipt alone is insufficient evidence of destination delivery.
 
 Use the [zkSYS command reference](../reference/zksys.mdx) to check the network, [inspect a deployment's issuance and gas contracts](../reference/zksys.mdx#inspect-issuance-and-gas-credit), or read the [DA lifecycle](./data-availability.mdx) for retention, retrieval, and membership checks.
-
-## Wallets and post-quantum account authorization
-
-The native zkSYS Frame account design separates authorization from execution. An account holds a commitment to its next signing key. To authorize an action, the wallet supplies the public key, a SHA-256 SHRINCS signature and a new commitment. The account checks the current key and signature and retires the exposed authority when authorization succeeds. An account can keep its address across key changes.
-
-Custom validators and recovery paths can have different rules. The same frame approach is planned for NEVM. Check the deployed account before assuming rotation is enforced. The [draft frame transaction format](https://eips.ethereum.org/EIPS/eip-8141) does not specify a particular signature or rotation policy. [Native Core spending](./post-quantum.mdx#native-spending) uses a separate output policy.

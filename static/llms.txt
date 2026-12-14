@@ -147,6 +147,88 @@ Use these checks for deployments configured to settle directly on NEVM. A Genesi
 3. **Check the verifier.** On NEVM, identify the settlement contract and verify that it accepted the expected batch input and executed that batch. A proof for another batch cannot establish this result. [Compare two proofs](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) · [Native receipt encoding and replay](https://docs.syscoin.org/docs/architecture/native-proofs)
 4. **Check finality.** Match the NEVM settlement block to its Core anchor. Check that a verified ChainLock covers the anchor or a descendant. A lock covering only the data publication does not establish settlement finality. [Core finality checks](https://docs.syscoin.org/docs/reference/core#chainlocks-and-sentry-node-status)
 
+## Post-quantum payments and ChainLocks
+
+[Canonical page](https://docs.syscoin.org/docs/architecture/post-quantum)
+
+### How to read the security numbers
+
+A wallet can keep a public key hidden for years. When you spend, SHRINCS protects the payment until a miner includes it. Proof of work then protects its place in history, and a ChainLock makes that history final for your node.
+
+| Object | Quantity | What it means |
+| --- | --- | --- |
+| Hidden spending key | 256-bit commitment | For a fresh, high-entropy target, generic preimage search takes about 2²⁵⁶ classical trials or 2¹²⁸ ideal quantum queries. This measures the commitment. Randomness, key generation and alternative authorization paths still matter. |
+| Revealed SHRINCS key | 128 classical bits | [SHRINCS](https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md) targets 128 classical and 64 quantum bits against signature forgery. This estimate assumes the signing policy, including state management, is followed. |
+| Published batch data | 256-bit digest | For an ideal 256-bit hash, the generic classical cost of finding a preimage is about 2²⁵⁶ trials. Finding any colliding pair takes about 2¹²⁸. The [availability rules](https://docs.syscoin.org/docs/architecture/data-availability#what-the-hash-commits-to) determine when nodes need the bytes. |
+| Computation | ≈140 bits estimated | [Proof soundness](https://docs.syscoin.org/docs/architecture/native-proofs#proof-soundness) measures how hard it is to convince the GKR and WHIR verifier to accept an incorrect result. |
+
+These numbers measure different properties. [Hash strength definitions](https://csrc.nist.gov/projects/hash-functions) · [BLAKE2s](https://www.rfc-editor.org/rfc/rfc7693)
+
+#### From disclosure to finality
+
+1. **Broadcast.** The wallet reveals its public key and signs a specific payment. A competing spend must carry a valid signature and beat the payment into a block.
+2. **Inclusion.** Once a miner includes the payment, Core treats the output as spent. A conflicting signature alone can no longer change the result. An attacker would also have to replace the mined history under the proof-of-work rules. Each additional block adds work.
+3. **Finality.** Once your node accepts a ChainLock on the payment block or a descendant, it rejects any chain that would reverse the payment, **even one with more work**. Forging a signature later cannot reopen that spent output.
+
+The 128-bit estimate measures resistance to forgery. Mining changes what a forgery could accomplish. Send change to a fresh key so the revealed key has no authority over it.
+
+Every fifth height is eligible for a lock. That averages 12½ minutes between eligible heights at the 150-second block target. To check an individual payment, verify that the accepted lock covers its block. [Block target](https://github.com/syscoin/syscoin/blob/master/src/kernel/chainparams.cpp) · [How a node admits a lock](https://docs.syscoin.org/docs/architecture/core#proof-of-work-and-finality)
+
+### Which object does each cryptographic check protect?
+
+| Check | What it protects |
+| --- | --- |
+| AuxPoW | A Core block’s mining work and its connection to a Bitcoin-compatible parent header. [Merge-mining](https://docs.syscoin.org/docs/architecture/core#what-bitcoin-merge-mining-contributes) |
+| PoDA digest | The bytes of a particular publication. [Blob commitments](https://docs.syscoin.org/docs/architecture/data-availability#what-the-hash-commits-to) |
+| ChainLock | A Core block and its ancestry. [Certificate checks](https://docs.syscoin.org/docs/architecture/post-quantum#what-a-full-node-verifies) |
+| Spending signature | Permission to spend a [native Core output](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) or use an account under its rules. Ordinary NEVM accounts use secp256k1. [Account authorization](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization) |
+| zkSYS validity proof | The batch state transition and its public inputs under the deployed verifier. [Verify settlement](https://docs.syscoin.org/docs/architecture/zksys#how-to-verify-settlement) |
+
+### Native spending
+
+For a native Core payment, the recipient’s wallet creates a pay-to-Merkle-root (P2MR) output. A script leaf commits to the network genesis hash and a SHA-256 SHRINCS public key. Only the 256-bit root appears in the output. When spending, the wallet reveals the script, its opening and a signature. Core checks the opening against the root and verifies that the signature authorizes this transaction. [P2MR security model](https://bips.dev/360/#security)
+
+A wallet can protect change with a fresh root. A [deployed zkSYS Frame account](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization) rotates its commitment while keeping the same account address. Core spending and Sentry finality have separate activation rules. [Network status](https://docs.syscoin.org/docs/intro/status)
+
+#### Signature sizes and verification time
+
+Compact SHRINCS signatures start at **548 bytes**. The signer tracks used slots. The stateless form takes **5,777 bytes** and needs no slot journal. These sizes count the signature alone.
+
+The [Core verifier benchmark](https://github.com/syscoin/syscoin/pull/636) compared two implementations on one Xeon 8573C with SHA-NI. Each column reports the median across seven runs of 3,000 checks per implementation on the same core.
+
+| SHRINCS signature | Baseline | Optimized |
+| --- | ---: | ---: |
+| Compact | 28.13 µs | 16.87 µs |
+| Stateless | 174.06 µs | 108.66 µs |
+
+Both columns measure SHRINCS. For the separate comparison with ECDSA recovery inside the zkSYS virtual machine, see [signature costs](https://docs.syscoin.org/docs/architecture/zksys#compact-signature-cost).
+
+### Signing roles and keys
+
+In the [Sentry design](https://github.com/syscoin/syscoin/pull/653), an operator signs a commitment to its scheduled keys. Each full node can then authenticate the key for a given epoch and check a vote against its assigned slot.
+
+
+
+| Role | SHA-256 SHRINCS key | Purpose |
+| --- | --- | --- |
+| Owner | Separate owner key | Authorize registration, registrar changes, a voting delegate and delayed recovery. |
+| Proposal funding voter | Independent delegate key | Sign funding votes on the owner’s authority. |
+| Collateral | Stateless cold key | Authorize a spend of bound collateral independently of the online operator. |
+| Operator | Stateless identity key | Authenticate the operator and its epoch commitment, service updates and key changes. |
+| Scheduled vote | Compact epoch key | Sign the assigned ChainLock or payment audit statement at one particular slot. |
+
+Each operator has a separate 48-byte public key per epoch. The depth-eight tree has 256 slots. Slots 0–230 serve ChainLocks, 231–234 serve payment audits and 235–255 are reserved. A signer records a slot before signing. After a restart it can reproduce the same signature for the same message. A reorganization never frees the slot for a different message. [Scheduled share design](https://github.com/syscoin/syscoin/blob/3732dc637ca7db915789d14aee599c20e77654f7/doc/shrincs-compact-epoch-candidate.md)
+
+### What a full node verifies
+
+ChainLocks use 288-block epochs and targets every fifth block. Local generation for a target at height `H` starts with five blocks of follow-on history, at `H + 5`. Core also uses the lag to check the [shared ancestor for live admission](https://docs.syscoin.org/docs/architecture/core#live-chainlocks) at `H − 5`. Signature verification and historical recovery have separate checks. Four active rosters have 400 ordered slots each. A final certificate selects exactly three of them and contains exactly 267 authenticated signatures per selected roster, for **801 roster-slot signatures** total. An operator can appear in multiple rosters. Nodes derive roster membership, order, eligibility, and child-key roots from a fixed snapshot of the Sentry registry on the target’s history.
+
+For each marked slot, the node reconstructs the message from the block statement and signer context, authenticates the epoch key against the registered root and checks the compact signature at the assigned slot. A valid signature for a different slot cannot count. Core checks the chain context again before accepting the lock.
+
+One scheduled signature occupies **660 bytes**. A receiver that also needs the 48-byte epoch key and sixteen 32-byte Merkle siblings would receive **1,220 bytes** for that vote before framing. A receiver that already authenticated that epoch key can reuse it to check subsequent votes. [Signature encoding and authentication](https://github.com/syscoin/syscoin/blob/3732dc637ca7db915789d14aee599c20e77654f7/doc/shrincs-compact-epoch-candidate.md#cost-and-comparability)
+
+Before accepting a certificate, the node checks the signing authority for the target and its ancestry from the last accepted ChainLock. Within an unchanged 400-slot roster, two sets of 267 share at least 134 slots. Two choices of three out of the same four rosters share at least two rosters. The within-roster bound assumes at most 133 Byzantine slots per selected roster. Across differently composed rosters, safety also assumes a complete certificate reaches honest signers before they sign a conflicting branch in a later view. Finality can pause when quorum or state is unavailable.
+
 ## Native proofs and historical sync
 
 [Canonical page](https://docs.syscoin.org/docs/architecture/native-proofs)
@@ -172,6 +254,48 @@ coreReceipt = 0x02 || id
 ```
 
 The digest covers the **verified result**. Two proofs of that result under the same program can have the same receipt. Hashing the proof file will therefore give the wrong identifier. The 33 bytes exclude transaction framing, block data and the separate batch data commitments.
+
+### What scales with another prover?
+
+A sequencer can order batches faster than one worker can prove them. Several eligible workers can prove different batches at once. Core still verifies every required proof. NEVM still settles in order. A slow proof can therefore hold up a later batch that finished first.
+
+#### How much fits in a block?
+
+In the [native Core integration](https://github.com/syscoin/syscoin/pull/651), PoDA has **32 shared publication slots per block**. Each carries at most **2 MiB**, giving a combined ceiling of **64 MiB**. A proof uses one slot even when smaller than 2 MiB. For example, one block could carry 31 data blobs and one proof. The [batch encoder](https://docs.syscoin.org/docs/architecture/data-availability#how-much-data-does-a-batch-publish) has its own limit.
+
+This lets Core run the proof verifier directly. NEVM contracts check a small receipt against their own expected inputs. A contract does not have to receive a megabyte of proof calldata or reproduce all the verifier operations in Solidity. The cost moves to live node bandwidth and native verification. Both constrain sustained throughput.
+
+#### What has been measured?
+
+The [native integration experiment](https://github.com/syscoin/zksync-airbender/pull/32) used one RTX 5090 and a synthetic queue. A proof for **320 ERC-20 transfers** took **1,408,180 bytes**, within one publication slot. Core checked it locally.
+
+| Interval | Two warm runs | Approximate rate |
+| --- | --- | --- |
+| Proving stages | 19.986 s and 20.067 s | 16 transfers/s |
+| Through local worker publication | 22.542 s and 22.617 s | 14.2 transfers/s |
+
+These times exclude network settlement and finality. The project estimates **20 transfers/s per active prover** for comparable work. An idle Sentry contributes no proving capacity. With enough independent batches, aggregate proving capacity can approach the sum of the workers’ rates. The sustainable transaction rate also depends on sequencing, bytes per batch, proof size, verification time and settlement capacity. Adding provers does not increase the block budget.
+
+#### What if each proof covers more payments?
+
+Adding provers helps with a queue of independent jobs. Batching more payments per proof can also conserve publication slots. A [separate paired measurement](https://github.com/syscoin/zksync-airbender/blob/cc8c7b573da0f5b721fb48d8739fe5c3af8a5c04/docs/native_ext6.md#benchmark-reference) ran two synthetic workloads with the same one-pass configuration and experimental fee accounting on one RTX 5090.
+
+| ERC-20 transfers | Proving stages | Raw native proof |
+| ---: | ---: | ---: |
+| 320 | 39.830 s | 1,403,796 bytes |
+| 3,840 | 306.798 s | 1,403,572 bytes |
+
+The second proof covered **12 times as many transfers** in almost the same space. Both raw proofs fit the 2 MiB size limit. The larger job took about 7.7 times as long to prove and produced 136,380 serialized bytes of batch data. A raw proof size excludes that data and transaction framing.
+
+For a packing example, assume each job needs one data slot and one proof slot. Twelve jobs of 320 transfers would use 24 of 32 slots. One job of 3,840 would use two. This models publication space only. The limit varies with the workload, job size and program, and an app that waits to fill a bigger batch may delay the first payment. Keep the paired measurement separate from the warm-queue timing above.
+
+#### How much space does a proof take?
+
+An [optimized 320-transfer test](https://github.com/syscoin/zksync-airbender/pull/27) carried **1,264,679 bytes** of proof data in place of 1,401,652 raw bytes. That fits in one 2 MiB publication slot. The reader uses shared setup tables and reconstructs the omitted values before verification. This measurement covers the encoded proof alone. The [batch data](https://docs.syscoin.org/docs/architecture/zksys#compact-signature-cost) and transaction framing are separate.
+
+#### Proof soundness
+
+The GKR and WHIR design has an estimated soundness of **about 140 bits**. The [parameter notes](https://github.com/syscoin/zksync-airbender/blob/cc8c7b573da0f5b721fb48d8739fe5c3af8a5c04/docs/native_ext6.md#L9-L14) specify 152 bits per term. The estimate for the [batch proof](https://docs.syscoin.org/docs/architecture/zksys#how-direct-verification-works) depends on how error probabilities combine across checks, repetitions and recursion under the chosen hash assumptions.
 
 ### What NEVM verifies
 
@@ -273,6 +397,49 @@ The window limits certificate admission. It places no fixed depth limit on work-
 
 [Canonical page](https://docs.syscoin.org/docs/architecture/zksys)
 
+### Wallets and post-quantum account authorization
+
+The native zkSYS Frame account design separates authorization from execution. An account holds a commitment to its next signing key. To authorize an action, the wallet supplies the public key, a SHA-256 SHRINCS signature and a new commitment. The account checks the current key and signature and retires the exposed authority when authorization succeeds. An account can keep its address across key changes.
+
+In the [Pali account design](https://github.com/syscoin/pali-wallet/pull/1660), the EVM address is 160 bits. A deployed account stores a **separate 256-bit owner commitment** binding the chain ID, rotation counter, salt and public key. The wallet signs the next commitment. A successful authorization updates it before the application runs, so a reverted application call can still leave the new key in force. Read the account’s current commitment before signing again. Prefunding an undeployed address does not install that policy.
+
+[Compare the security assumptions](https://docs.syscoin.org/docs/architecture/post-quantum#security-levels) for a hidden commitment and a revealed signing key. Custom validators and recovery paths can have different rules. The same frame approach is planned for NEVM. Check the deployed account before assuming rotation is enforced. The [draft frame transaction format](https://eips.ethereum.org/EIPS/eip-8141) does not specify a particular signature or rotation policy. [Native Core spending](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) uses a separate output policy.
+
+#### How much does a compact signature cost?
+
+In the [zkSYS Frame integration](https://github.com/syscoin/zksync-os/pull/34), checking a compact SHRINCS signature at depths 1–8 costs **10,000 gas plus 100 for warm access**. The sender pays the signed verification gas limit. The witness, account operations and application call contribute separately to the transaction cost. [Pali](https://github.com/syscoin/pali-wallet/pull/1660) uses 548, 564 or 580 signature bytes at depths 1–3.
+
+A separate execution test measured an extra depth-four compact signature check at **206,730 guest cycles**, about **16% fewer** than the **245,594** for ECDSA public-key recovery. Both include call overhead. The zkSYS virtual machine delegates SHA-256 rounds to a dedicated circuit. [Test workload and measurements](https://github.com/syscoin/zksync-os/pull/34)
+
+#### What reaches Core?
+
+The app checks each signature. Core receives the encoded changes and a separate proof. The size of the changes depends on what the application writes.
+
+**1,000 swaps.** We executed the same 1,000 swaps four times with different SHA-256 SHRINCS signatures. Each run used 1,000 synthetic accounts, each signing one native Frame transaction. Each trader sold 1,000 units of A for at least 990 units of B. All orders filled. The [batch replay](https://github.com/syscoin/zksync-os/blob/6f909bf759e343e4a60699840bf11d82fbc8385f/forward_system/src/run/mod.rs#L457) reproduced that run’s 100 block hashes.
+
+| Signed orders by signature type | Bytes |
+| --- | ---: |
+| Compact, first slot (548 B) | 906,000 |
+| Compact, second slot (564 B) | 922,000 |
+| Compact, third slot (580 B) | 938,000 |
+| Stateless (5,777 B) | 6,135,000 |
+
+**The Core data blob measured 120,431 bytes in all four runs.** The encoder stored 120,400 bytes of batch data and a 31-byte prefix. The contents differed, so each blob had its own 32-byte BLAKE2s identifier. The pool ended with the same reserves in every run.
+
+For the first compact slot, signatures accounted for 548,000 of the 906,000 signed bytes. The first ten swaps added 10,000 A to the pool. The encoder recorded that increase once. The signed orders took **7.52 times** the space of the [encoded data blob](https://github.com/syscoin/zksync-os-server/blob/74ce1239d78f1ffefcd79232856418c4584a1635/lib/batch_types/src/syscoin_poda.rs#L12-L38). Each run stopped at proof input generation. The comparison excludes proof bytes, receipts and surrounding block data. Applications that explicitly publish signatures in messages would include those bytes in the data.
+
+**320 transfers.** In a separate test, each of 32 blocks carried ten signed transfers. The 320 depth-four signatures occupied **190,720 bytes** in the execution inputs (596 bytes each). The [publication encoder](https://github.com/syscoin/zksync-os/blob/34194ed65f27c15beb460c536b4ee3474fdb641d/basic_bootloader/src/bootloader/block_flow/zk/post_tx_op/mod.rs#L74-L92) recorded the net changes for each block.
+
+| Per block | Bytes |
+| --- | ---: |
+| Header and counts | 54 |
+| Sender nonce and fee balance | 40 |
+| One net token debit | 35 |
+| Ten recipient credits | 350 |
+| **Total** | **479** |
+
+The transfer batch contained **15,328 bytes** before the [31-byte prefix](https://github.com/syscoin/zksync-os-server/blob/2411c04f0c2334bc201f13c20e19369568342332/lib/batch_types/src/syscoin_poda.rs#L3-L38). The signatures stayed in the execution inputs. Application code, stored values, logs and messages can change the total. The [proof](https://docs.syscoin.org/docs/architecture/native-proofs#proof-size) goes in a separate publication.
+
 ### SYS collateral, issuance, and gas
 
 When proving falls behind, independent workers can share the backlog. The reference design rewards operators already committed to Syscoin for doing this work. **SYS** stake and eligible Sentry collateral set reward weight. Senior Sentries can earn a service bonus for accepted duties. Both rewards are paid in **zkSYS**, a separate ERC-20 token that users can deposit in the Gas Tank to pay execution fees. Sending 80 SYS still requires 80 SYS. Check [which contracts and roles are active](https://docs.syscoin.org/docs/reference/zksys#inspect-issuance-and-gas-credit) before relying on either rewards or prepaid gas.
@@ -308,9 +475,39 @@ Suppose one batch arrives each second and a proof takes two seconds. One worker 
 
 Use the [zkSYS command reference](https://docs.syscoin.org/docs/reference/zksys) to check the network, [inspect a deployment's issuance and gas contracts](https://docs.syscoin.org/docs/reference/zksys#inspect-issuance-and-gas-credit), or read the [DA lifecycle](https://docs.syscoin.org/docs/architecture/data-availability) for retention, retrieval, and membership checks.
 
-## Enshrine or align?
+## How zkSYS scaling connects to SYS
 
 [Canonical page](https://docs.syscoin.org/docs/architecture/modular-alignment)
+
+### The economic feedback loop
+
+**The same SYS commitment that helps secure the base chain can qualify its operator to earn rewards for scaling an app.** The app still pays for publication and settlement on Syscoin. This gives apps a reason to spend SYS and operators a reason to keep SYS committed.
+
+1. **Demand creates work.** A busy app sends more batches. The publisher pays Core fees and the settlement sender pays NEVM gas in SYS. Both depend on actual usage, batch size and fee rates.
+2. **Proving can spread across existing operators.** A Sentry locks SYS to participate in finality. Seniority, subscription and credited duties determine eligibility for a zkSYS service bonus. Independent workers can [prove different batches in parallel](https://docs.syscoin.org/docs/architecture/native-proofs#capacity).
+3. **Work earns a separate asset.** The issuer allocates scheduled zkSYS rewards to eligible SYS stake and Sentry collateral, with a separate bonus for service. Earning zkSYS leaves that collateral in place. The bonus creates no extra SYS and does not spend the app’s Core fee.
+4. **The reward has a use.** Prepaid zkSYS can cover eligible execution fees. The base fee consumes credit, and the corresponding backing can be burned. The token also supports delegated votes. A governance system must specify which decisions those votes control.
+5. **Capacity can support further demand.** If the work is worthwhile, operators have a reason to stay or join. If proving was the bottleneck, shorter queues can make the app more useful. Additional demand then creates more work and another reason to pay for settlement in SYS.
+
+In this design, adding capacity changes **who can do the work** while each full node applies the same rules. Bitcoin miners can reuse their proof of work through [merge-mining](https://docs.syscoin.org/docs/architecture/core#why-bitcoin-and-syscoin-fit-together). Core checks the data and native proof, NEVM settles the batch, and Sentries attest to the history. A service reward grants no power to waive these checks.
+
+The feedback depends on demand, operating costs and the usefulness of the reward. More participants share a scheduled budget. Neither traffic nor burning guarantees a higher token price. SYS continues to follow its own issuance rules.
+
+### Who pays for the shared infrastructure?
+
+For a directly settled batch, the publisher pays a Core transaction fee for the data and the settlement sender pays NEVM gas. Track protocol issuance separately. A fee moves or burns a user’s existing balance. Issuance creates units under the rules of the paying chain.
+
+
+The diagram shows Core and NEVM mainnet payments and the zkSYS reference contracts. [Network status](https://docs.syscoin.org/docs/intro/status)
+
+| Payment path | Who receives value and under what rule |
+| --- | --- |
+| **Core producer and Sentry · mainnet** | The ordinary subsidy starts with a schedule that declines 5% per configured interval and returns zero after 50 reductions. Core subtracts a 10% governance portion before calculating the ordinary split. In the standard block template with a Sentry payee, the producer receives approximately one quarter of the ordinary subsidy and half of transaction fees. The selected Sentry starts at the greater of three quarters of the subsidy and **5.275 SYS**, then receives applicable collateral-seniority uplift and half the fees. Its registered payout can split the reward with an operator. The floor applies to the selected payee for a block. [Subsidy schedule](https://github.com/syscoin/syscoin/blob/master/src/validation.cpp) · [Block rewards and Sentry payouts](https://github.com/syscoin/syscoin/blob/master/src/masternode/masternodepayments.cpp) · [Mainnet floor and seniority](https://github.com/syscoin/syscoin/blob/master/src/kernel/chainparams.cpp) |
+| **PQ Sentry eligibility** | The subsidy schedule remains the same. Under the [post-quantum design](https://docs.syscoin.org/docs/architecture/post-quantum), a verified empty eligible Sentry set leaves the Sentry allocation unminted. The producer keeps its quarter of the ordinary subsidy and receives all transaction fees. A node missing the data needed to determine eligibility cannot make that empty-set decision. |
+| **NEVM block beneficiary** | NEVM credits **10.55 SYS** to the designated beneficiary of each eligible block. The transaction sender pays gas in SYS. The beneficiary receives the effective priority tip multiplied by gas used, and the consumed base fee burns. This issuance follows NEVM’s own rules, independent of Core’s declining subsidy. [NEVM issuance and beneficiary](https://github.com/syscoin/go-ethereum/blob/master/consensus/beacon/consensus.go) · [NEVM fee accounting](https://github.com/syscoin/go-ethereum/blob/master/core/state_transition.go) |
+| **Public goods · mainnet** | Sentry funding votes can qualify a proposal. A triggered superblock mints the scheduled SYS payments to proposal addresses. Its nominal budget can move up or down 10% in response to utilization. Unspent capacity creates no treasury payout. [Budget and payment rules](https://docs.syscoin.org/docs/guides/governance#how-the-superblock-budget-changes) |
+| **Edgechain execution · zkSYS design** | The fee collector receives the priority tip in native SYS or prepaid zkSYS credit. The base fee burns. Provers receive no automatic share of user fees. [Trace a Frame fee](https://docs.syscoin.org/docs/architecture/zksys#paying-execution-fees) |
+| **Edgechain rewards · zkSYS design** | The issuer mints zkSYS on claim. Eligible accounts earn passive rewards, and senior Sentries can qualify for a service bonus. [Worked example](https://docs.syscoin.org/docs/architecture/modular-alignment#who-gets-paid-for-a-proved-batch) |
 
 ### Who gets paid for a proved batch?
 
@@ -526,7 +723,7 @@ Mining requires computing power. With **merge mining**, miners can reuse the wor
 
 ### Current Research & Development
 
-- **Post-quantum ChainLocks.** SLH-DSA authenticates Sentry operators, and WOTS+ keys sign scheduled ChainLock votes. [Certificate verification](https://docs.syscoin.org/docs/architecture/post-quantum#what-a-full-node-verifies)
+- **Post-quantum ChainLocks.** Each Sentry uses stateless SHRINCS for its identity and compact SHRINCS for scheduled votes. [Certificate verification](https://docs.syscoin.org/docs/architecture/post-quantum#what-a-full-node-verifies)
 - **zkSYS.** An Edgechain executes application transactions and publishes batch data to Core. In the direct settlement design, Core checks the proof and a contract on NEVM matches the receipt to that batch. [zkSYS architecture](https://docs.syscoin.org/docs/architecture/zksys) · [Genesis quickstart](https://docs.syscoin.org/docs/reference/zksys#start-on-zksys-genesis)
 - **Spending keys.** A [native Core payment](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) can require a hash-based signature under the upgrade rules. The zkSYS Frame account design replaces the exposed key after authorization. [Account validation and key rotation](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization)
 - **Bitcoin bridge.** The proposed bridge uses Syscoin block references recorded in Bitcoin coinbases to detect conflicting histories during a withdrawal. [Bitcoin bridge research](https://docs.syscoin.org/docs/architecture/bitcoin-bridge)
@@ -550,8 +747,8 @@ Syscoin Core and NEVM share one settlement history. A zkSYS receipt shows execut
 
 | Work | Status |
 | --- | --- |
-| [Core spending](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) | **Integration.** Check which spending policies Core enforces on your network. P2MR preparation, SHRINCS payment activation and post-quantum ChainLocks have separate requirements. |
-| [Post-quantum ChainLocks](https://docs.syscoin.org/docs/architecture/post-quantum) | **Regtest.** Core verifies hash-based Sentry votes directly. No activation height is set for mainnet. |
+| [Core spending](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) | **Integration.** Check which spending policies Core enforces on your network. Check the preparation rules for SHRINCS payments and the separate activation height for post-quantum ChainLocks. |
+| [Post-quantum ChainLocks](https://docs.syscoin.org/docs/architecture/post-quantum) | **Integration.** The [SHRINCS signing design](https://github.com/syscoin/syscoin/pull/653) separates operator and scheduled voting keys. No mainnet activation height is set for these rules. |
 | [NEVM data availability lookup](https://docs.syscoin.org/docs/reference/zksys#check-nevm-registration) | **Released.** Contracts query recent data registrations through the NEVM precompile at `0x63`. Check the Core publication separately for its block and ChainLock coverage. |
 | [Direct zkSYS settlement](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) | **Integration.** In the [native proof path](https://docs.syscoin.org/docs/architecture/native-proofs), Core verifies the GKR/WHIR proof and NEVM checks its receipt. Confirm Core activation, the NEVM proof index at `0x67` and the settlement contract’s recursion hash before using this path. |
 | [Frame accounts](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization) | **Integration on zkSYS, planned for NEVM.** The native zkSYS account policy uses SHRINCS and replaces its key commitment on authorization. Check the account’s actual validation and recovery rules. |

@@ -17,7 +17,7 @@ sidebar_position: 6
 
 ## Cryptography and proofs
 
-- FIPS 205 specifies SLH-DSA. The post-quantum Sentry identity scheme uses the SHAKE-128s profile. ChainLock votes use scheduled WOTS+ keys. [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final) · [Post-quantum ChainLocks](../architecture/post-quantum.mdx)
+- Syscoin’s SHA-256 SHRINCS design separates payment and operator keys from scheduled epoch keys. [SHRINCS specification](https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md) · [Sentry integration](https://github.com/syscoin/syscoin/pull/653) · [Post-quantum ChainLocks](../architecture/post-quantum.mdx)
 - The zkSYS account design uses a hash-based signature to authorize an action and a fresh key commitment. The frame format lets the account apply its own validation policy. [SHRINCS specification](https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md) · [EIP-8141](https://eips.ethereum.org/EIPS/eip-8141) · [Key rotation](../architecture/zksys.mdx#wallets-and-post-quantum-account-authorization)
 - Core PoDA accepts BLAKE2s and Keccak-256. [BLAKE2s, RFC 7693](https://www.rfc-editor.org/rfc/rfc7693) · [PoDA digest encoding](../architecture/data-availability.mdx#what-the-hash-commits-to)
 - The direct settlement design uses GKR and WHIR to verify computation against the expected batch input. [Airbender Prime](https://www.zksync.io/blog/introducing-airbender-prime) · [WHIR paper](https://eprint.iacr.org/2024/1586) · [Batch verification](../architecture/zksys.mdx#follow-an-application-transaction)
