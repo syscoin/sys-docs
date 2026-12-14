@@ -160,7 +160,7 @@ A wallet can keep a public key hidden for years. When you spend, SHRINCS protect
 | Hidden spending key | 256-bit commitment | For a fresh, high-entropy target, generic preimage search takes about 2²⁵⁶ classical trials or 2¹²⁸ ideal quantum queries. This measures the commitment. Randomness, key generation and alternative authorization paths still matter. |
 | Revealed SHRINCS key | 128 classical bits | [SHRINCS](https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md) targets 128 classical and 64 quantum bits against signature forgery. This estimate assumes the signing policy, including state management, is followed. |
 | Published batch data | 256-bit digest | For an ideal 256-bit hash, the generic classical cost of finding a preimage is about 2²⁵⁶ trials. Finding any colliding pair takes about 2¹²⁸. The [availability rules](https://docs.syscoin.org/docs/architecture/data-availability#what-the-hash-commits-to) determine when nodes need the bytes. |
-| Computation | ≈140 bits estimated | [Proof soundness](https://docs.syscoin.org/docs/architecture/native-proofs#proof-soundness) measures how hard it is to convince the GKR and WHIR verifier to accept an incorrect result. |
+| Computation | 140-bit design target | [Proof soundness](https://docs.syscoin.org/docs/architecture/native-proofs#proof-soundness) measures how hard it is to convince the GKR and WHIR verifier to accept an incorrect result. |
 
 These numbers measure different properties. [Hash strength definitions](https://csrc.nist.gov/projects/hash-functions) · [BLAKE2s](https://www.rfc-editor.org/rfc/rfc7693)
 
@@ -205,7 +205,7 @@ Both columns measure SHRINCS. For the separate comparison with ECDSA recovery in
 
 ### Signing roles and keys
 
-In the [Sentry design](https://github.com/syscoin/syscoin/pull/653), an operator signs a commitment to its scheduled keys. Each full node can then authenticate the key for a given epoch and check a vote against its assigned slot.
+In the [Sentry design](https://github.com/syscoin/syscoin/pull/654), an operator signs a commitment to its scheduled keys. Each full node can then authenticate the key for a given epoch and check a vote against its assigned slot.
 
 
 
@@ -217,7 +217,14 @@ In the [Sentry design](https://github.com/syscoin/syscoin/pull/653), an operator
 | Operator | Stateless identity key | Authenticate the operator and its epoch commitment, service updates and key changes. |
 | Scheduled vote | Compact epoch key | Sign the assigned ChainLock or payment audit statement at one particular slot. |
 
-Each operator has a separate 48-byte public key per epoch. The depth-eight tree has 256 slots. Slots 0–230 serve ChainLocks, 231–234 serve payment audits and 235–255 are reserved. A signer records a slot before signing. After a restart it can reproduce the same signature for the same message. A reorganization never frees the slot for a different message. [Scheduled share design](https://github.com/syscoin/syscoin/blob/3732dc637ca7db915789d14aee599c20e77654f7/doc/shrincs-compact-epoch-candidate.md)
+Each operator has a separate 48-byte public key per epoch. The depth-eight tree has 256 slots. Slots 0–230 serve ChainLocks, 231–234 serve payment audits and 235–255 are reserved. A reorganization never frees a slot.
+
+#### Restarting and restoring a signer
+
+**Scheduled votes.** Keep a single active signer for each voting key. Core records the slot before signing and saves the exact signature before announcing it. After a normal restart it can return the saved signature for the same message. If a crash left only a reservation, the slot stays spent. If the journal is missing or stale, retire the affected voting key and commit a fresh root before signing again. A copy of an old data directory cannot tell you what the other copy signed.
+
+**Sentry ownership.** Importing an owner backup does not send a transaction. The restored wallet signs for that owner using the stateless form. When the wallet rotates the owner to a fresh successor, only the wallet that created that successor can reserve its first compact signature. Abandoning a signed transaction does not give the slot back.
+
 
 ### What a full node verifies
 
@@ -306,7 +313,10 @@ An [optimized 320-transfer test](https://github.com/syscoin/zksync-airbender/pul
 
 #### Proof soundness
 
-The GKR and WHIR design has an estimated soundness of **about 140 bits**. The [parameter notes](https://github.com/syscoin/zksync-airbender/blob/cc8c7b573da0f5b721fb48d8739fe5c3af8a5c04/docs/native_ext6.md#L9-L14) specify 152 bits per term. The estimate for the [batch proof](https://docs.syscoin.org/docs/architecture/zksys#how-direct-verification-works) depends on how error probabilities combine across checks, repetitions and recursion under the chosen hash assumptions.
+The design targets **140 bits** for the [batch proof](https://docs.syscoin.org/docs/architecture/zksys#how-direct-verification-works). The [native verifier](https://github.com/syscoin/zksync-airbender/blob/e1b14ce6fa90f7c7f16cd3ee8d5e2bd91a5f36bf/docs/native_ext6.md#L9-L14) limits a proof to 1,024 components and 10 programs, including the application. It checks those counts during verification.
+
+The parameter name `Sec152` describes individual error terms. To estimate the error for a whole batch, reviewers must combine those terms across all components and recursion steps and account for the hash assumptions. The counts bound how much work can be combined. They do not establish a 140-bit guarantee for every accepted proof.
+
 
 ### What NEVM verifies
 

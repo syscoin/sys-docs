@@ -77,7 +77,10 @@ An [optimized 320-transfer test](https://github.com/syscoin/zksync-airbender/pul
 
 ### Proof soundness
 
-The GKR and WHIR design has an estimated soundness of **about 140 bits**. The [parameter notes](https://github.com/syscoin/zksync-airbender/blob/cc8c7b573da0f5b721fb48d8739fe5c3af8a5c04/docs/native_ext6.md#L9-L14) specify 152 bits per term. The estimate for the [batch proof](./zksys.mdx#how-direct-verification-works) depends on how error probabilities combine across checks, repetitions and recursion under the chosen hash assumptions.
+The design targets **140 bits** for the [batch proof](./zksys.mdx#how-direct-verification-works). The [native verifier](https://github.com/syscoin/zksync-airbender/blob/e1b14ce6fa90f7c7f16cd3ee8d5e2bd91a5f36bf/docs/native_ext6.md#L9-L14) limits a proof to 1,024 components and 10 programs, including the application. It checks those counts during verification.
+
+The parameter name `Sec152` describes individual error terms. To estimate the error for a whole batch, reviewers must combine those terms across all components and recursion steps and account for the hash assumptions. The counts bound how much work can be combined. They do not establish a 140-bit guarantee for every accepted proof.
+
 
 ## What NEVM verifies
 
