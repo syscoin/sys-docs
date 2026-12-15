@@ -160,7 +160,7 @@ A wallet can keep a public key hidden for years. When you spend, SHRINCS protect
 | Hidden spending key | 256-bit commitment | For a fresh, high-entropy target, generic preimage search takes about 2²⁵⁶ classical trials or 2¹²⁸ ideal quantum queries. This measures the commitment. Randomness, key generation and alternative authorization paths still matter. |
 | Revealed SHRINCS key | 128 classical bits | [SHRINCS](https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md) targets 128 classical and 64 quantum bits against signature forgery. This estimate assumes the signing policy, including state management, is followed. |
 | Published batch data | 256-bit digest | For an ideal 256-bit hash, the generic classical cost of finding a preimage is about 2²⁵⁶ trials. Finding any colliding pair takes about 2¹²⁸. The [availability rules](https://docs.syscoin.org/docs/architecture/data-availability#what-the-hash-commits-to) determine when nodes need the bytes. |
-| Computation | 140-bit design target | [Proof soundness](https://docs.syscoin.org/docs/architecture/native-proofs#proof-soundness) measures how hard it is to convince the GKR and WHIR verifier to accept an incorrect result. |
+| Batch proof | 140.4 modeled bits | The [GKR and WHIR calculation](https://docs.syscoin.org/docs/architecture/native-proofs#proof-soundness) bounds the combined classical error of the modeled checks at the verifier’s component limit. |
 
 These numbers measure different properties. [Hash strength definitions](https://csrc.nist.gov/projects/hash-functions) · [BLAKE2s](https://www.rfc-editor.org/rfc/rfc7693)
 
@@ -285,14 +285,15 @@ This lets Core run the proof verifier directly. NEVM contracts check a small rec
 
 #### What has been measured?
 
-The [native integration experiment](https://github.com/syscoin/zksync-airbender/pull/32) used one RTX 5090 and a synthetic queue. A proof for **320 ERC-20 transfers** took **1,408,180 bytes**, within one publication slot. Core checked it locally.
+One worker produced a **1.27 MB proof for 320 synthetic ERC-20 transfers**. A single CPU thread checked the result in about **4 milliseconds**.
 
-| Interval | Two warm runs | Approximate rate |
+| Stage | Measurement | Scope |
 | --- | --- | --- |
-| Proving stages | 19.986 s and 20.067 s | 16 transfers/s |
-| Through local worker publication | 22.542 s and 22.617 s | 14.2 transfers/s |
+| Prove and export | 23.610 s and 23.588 s | Two warm jobs on one RTX 5090. The first job took 42.512 s. |
+| Packed proof | 1,272,278 bytes | One packed proof, 54 components and five programs. Batch data and framing are separate. |
+| Verify in Core | 4.113 ms | Median warm in-memory check on Apple Silicon. |
 
-These times exclude network settlement and finality. The project estimates **20 transfers/s per active prover** for comparable work. An idle Sentry contributes no proving capacity. With enough independent batches, aggregate proving capacity can approach the sum of the workers’ rates. The sustainable transaction rate also depends on sequencing, bytes per batch, proof size, verification time and settlement capacity. Adding provers does not increase the block budget.
+These [measurements](https://github.com/syscoin/zksync-airbender/blob/eaca0b64971b0484c46f07e6b079f5d10081c5c0/docs/native_ext6.md#L120-L138) cover proving, export and the native check. The two warm jobs average about **13.6 transfers/s** for this workload. Additional workers can prove independent batches in parallel. Ordering, publication bandwidth, verification, settlement and finality have their own limits. [Run records and digests](https://github.com/syscoin/zksync-airbender/blob/eaca0b64971b0484c46f07e6b079f5d10081c5c0/docs/native_ext6_erc320.json)
 
 #### What if each proof covers more payments?
 
@@ -305,18 +306,19 @@ Adding provers helps with a queue of independent jobs. Batching more payments pe
 
 The second proof covered **12 times as many transfers** in almost the same space. Both raw proofs fit the 2 MiB size limit. The larger job took about 7.7 times as long to prove and produced 136,380 serialized bytes of batch data. A raw proof size excludes that data and transaction framing.
 
-For a packing example, assume each job needs one data slot and one proof slot. Twelve jobs of 320 transfers would use 24 of 32 slots. One job of 3,840 would use two. This models publication space only. The limit varies with the workload, job size and program, and an app that waits to fill a bigger batch may delay the first payment. Keep the paired measurement separate from the warm-queue timing above.
+For a packing example, assume each job needs one data slot and one proof slot. Twelve jobs of 320 transfers would use 24 of 32 slots. One job of 3,840 would use two. This models publication space only. The limit varies with the workload, job size and program, and an app that waits to fill a bigger batch may delay the first payment. The paired test timed different builds from the warm jobs above.
 
 #### How much space does a proof take?
 
-An [optimized 320-transfer test](https://github.com/syscoin/zksync-airbender/pull/27) carried **1,264,679 bytes** of proof data in place of 1,401,652 raw bytes. That fits in one 2 MiB publication slot. The reader uses shared setup tables and reconstructs the omitted values before verification. This measurement covers the encoded proof alone. The [batch data](https://docs.syscoin.org/docs/architecture/zksys#compact-signature-cost) and transaction framing are separate.
+The 320-transfer proof fits in one 2 MiB publication slot. The reader uses shared setup tables and reconstructs omitted values before verification. The [batch data](https://docs.syscoin.org/docs/architecture/zksys#what-reaches-core) uses separate space. A batch can have many transfers but few state changes, so transaction count alone cannot predict its byte size.
 
 #### Proof soundness
 
-The design targets **140 bits** for the [batch proof](https://docs.syscoin.org/docs/architecture/zksys#how-direct-verification-works). The [native verifier](https://github.com/syscoin/zksync-airbender/blob/e1b14ce6fa90f7c7f16cd3ee8d5e2bd91a5f36bf/docs/native_ext6.md#L9-L14) limits a proof to 1,024 components and 10 programs, including the application. It checks those counts during verification.
+Soundness asks how hard it is to get a verifier to accept a false result. The [native GKR and WHIR analysis](https://github.com/syscoin/zksync-airbender/blob/eaca0b64971b0484c46f07e6b079f5d10081c5c0/cs_formal_verification/syscoin/LOOKUP_BUDGET.md) gives a **140.4-bit classical bound for the modeled terms** at the limit of **4,095 component proofs and 10 programs**. Each component proves part of the circuit work. The 320-transfer benchmark used 54 components.
 
-The parameter name `Sec152` describes individual error terms. To estimate the error for a whole batch, reviewers must combine those terms across all components and recursion steps and account for the hash assumptions. The counts bound how much work can be combined. They do not establish a 140-bit guarantee for every accepted proof.
+The calculation compares 16 circuit families. It charges every component at the largest combined error among them, then adds a shared memory term for each program. The WHIR calculation uses unique decoding at the base and Johnson bounds for the internal rounds. The resulting subtotal is about `2^(-140.4)`. The assumed cost of finding a qualifying lookup challenge matters. Removing just that work credit changes the subtotal to **138.14 bits** with the WHIR estimates and 19-bit memory work credit unchanged.
 
+**What Lean checks.** The [machine-checked proofs](https://github.com/syscoin/zksync-airbender/tree/eaca0b64971b0484c46f07e6b079f5d10081c5c0/cs_formal_verification/syscoin) cover selected mathematical steps, including challenge sampling, circuit reductions, lookup counts, recursion accounting, packed proof decoding and the arithmetic of the error budget. The [calculation](https://github.com/syscoin/zksync-airbender/blob/eaca0b64971b0484c46f07e6b079f5d10081c5c0/cs_formal_verification/syscoin/LOOKUP_BUDGET.md#scope-and-reproduction) relies on the stated challenge and work assumptions. An end-to-end bound also needs the transcript reduction, hash and statement binding, recursive composition and agreement between the model and implementation.
 
 ### What NEVM verifies
 
@@ -425,6 +427,33 @@ The native zkSYS Frame account design separates authorization from execution. An
 In the [Pali account design](https://github.com/syscoin/pali-wallet/pull/1660), the EVM address is 160 bits. A deployed account stores a **separate 256-bit owner commitment** binding the chain ID, rotation counter, salt and public key. The wallet signs the next commitment. A successful authorization updates it before the application runs, so a reverted application call can still leave the new key in force. Read the account’s current commitment before signing again. Prefunding an undeployed address does not install that policy.
 
 [Compare the security assumptions](https://docs.syscoin.org/docs/architecture/post-quantum#security-levels) for a hidden commitment and a revealed signing key. Custom validators and recovery paths can have different rules. The same frame approach is planned for NEVM. Check the deployed account before assuming rotation is enforced. The [draft frame transaction format](https://eips.ethereum.org/EIPS/eip-8141) does not specify a particular signature or rotation policy. [Native Core spending](https://docs.syscoin.org/docs/architecture/post-quantum#native-spending) uses a separate output policy.
+
+#### Protected spending and guardian recovery
+
+Suppose you lose the phone that approves payments. On a **Protected** account, the owner key on your laptop cannot spend by itself. If you set up a guardian and required a spending key for recovery, the guardian can propose a fresh pair of keys. After the wait, the key on your laptop can finish the replacement at the same address.
+
+[Compare the four settings and try different start times](https://docs.syscoin.org/tools/guardian.html). This offline example uses Pali’s zkSYS integration. Public Guardian setup is disabled in the preview. An ordinary NEVM address has no such policy.
+
+| Action | Regular | Protected |
+| --- | --- | --- |
+| Send a payment | Owner | Owner and approval key together |
+| Finish recovery with a key required | Current owner | Either current spending key |
+| Reject a recovery and remove the guardian | Owner | Both current spending keys |
+| Pause spending in an emergency | Unavailable | Guardian can freeze once for seven days |
+
+**If you lose all your keys.** With a key required, losing the owner key on Regular or both keys on Protected blocks guardian recovery. With **Guardian alone**, the guardian can replace your keys without your signature. Anyone can relay the exact approved proposal during its window. The choice changes who can finish. The veto still needs the keys in the table.
+
+**Delayed payments.** On a Protected account with a delay, the owner can queue the exact request. Sending still requires both keys to authorize the same transaction after the delay and before its seven-day window closes. Both keys also approve routine guardian changes under the current delay. A pre-existing token allowance may let another contract move tokens independently.
+
+**Two separate clocks.** A recovery request leaves spending and queued payments active. A freeze clears the queue without starting recovery. With both actions on day 0, Pali’s default two-day spending delay and two-day recovery delay put the opening on day 4. The freeze ends on day 7. Recovery closes at the start of day 11. Starting recovery three days after the freeze leaves no overlap. Expiry never installs new keys.
+
+**Checking a request.** Read the account and module at one canonical block. Match `recoveryState()` to the installed module and `recoveryEpoch()`. Recompute `proposalId` from `currentRequest()` and the epoch. The request binds the chain, account, module, replacement commitments, rotations and salt. At the threshold vote’s L2 block time `T`, the module sets `readyAt = T + protectionDelay + delay` and `expiresAt = readyAt + window`. Completion requires `readyAt ≤ block.timestamp < expiresAt`. After expiry, a new request needs a fresh salt. Check the on-chain times directly. A late alert leaves less time to respond.
+
+**Stopping a request.** The account binds the decision to the module, epoch, proposal and exact opening time. For a required key, `decideRecovery(…, true)` approves and installs the replacement in one call. A veto with `decideRecovery(…, false)` takes effect without the spending delay. It removes the guardian and ends an active freeze. During the window, the first successful rejection or completion wins. Canceling a payment leaves the recovery request intact. Both keys can also replace or remove a guardian during a freeze.
+
+**After recovery.** Protected keeps the two-key rule and guardian. Regular clears the recovery module. Recovery ends any active freeze and clears the queue. When the freeze ends, both keys can rearm it under the normal spending delay. Changing guardians or reinstalling the policy also restores the one-use freeze. These changes invalidate outstanding requests.
+
+[Account and timing rules](https://github.com/syscoin/zksync-os-server/blob/5c179fa060639391bab163d44aea50c4b93acc5c/docs/src/design/v33_frame_bootstrap.md#spending-and-recovery-on-the-same-account) · [Recovery module](https://github.com/syscoin/zksync-os-server/blob/5c179fa060639391bab163d44aea50c4b93acc5c/contracts/src/pali/PaliFrameRecovery.sol#L140-L219) · [Pali wallet instructions](https://github.com/syscoin/pali-wallet/blob/31676f18eb4fb875a2241fc7f9586cb91d602bc5/docs/portal/docs/users/frames-and-guardians.md#spending-protection)
 
 #### How much does a compact signature cost?
 
@@ -772,7 +801,7 @@ Syscoin Core and NEVM share one settlement history. A zkSYS receipt shows execut
 | [Post-quantum ChainLocks](https://docs.syscoin.org/docs/architecture/post-quantum) | **Integration.** The [SHRINCS signing design](https://github.com/syscoin/syscoin/pull/653) separates operator and scheduled voting keys. No mainnet activation height is set for these rules. |
 | [NEVM data availability lookup](https://docs.syscoin.org/docs/reference/zksys#check-nevm-registration) | **Released.** Contracts query recent data registrations through the NEVM precompile at `0x63`. Check the Core publication separately for its block and ChainLock coverage. |
 | [Direct zkSYS settlement](https://docs.syscoin.org/docs/architecture/zksys#follow-an-application-transaction) | **Integration.** In the [native proof path](https://docs.syscoin.org/docs/architecture/native-proofs), Core verifies the GKR/WHIR proof and NEVM checks its receipt. Confirm Core activation, the NEVM proof index at `0x67` and the settlement contract’s recursion hash before using this path. |
-| [Frame accounts](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization) | **Integration on zkSYS, planned for NEVM.** The native zkSYS account policy uses SHRINCS and replaces its key commitment on authorization. Check the account’s actual validation and recovery rules. |
+| [Frame accounts](https://docs.syscoin.org/docs/architecture/zksys#wallets-and-post-quantum-account-authorization) | **Integration on zkSYS, planned for NEVM.** The native zkSYS account policy uses SHRINCS and replaces its key commitment on authorization. Pali’s [Protected mode and guardian recovery](https://docs.syscoin.org/docs/architecture/zksys#guardian-recovery) are part of the zkSYS integration. Public Guardian setup is disabled in the preview. |
 | [zkSYS issuance and gas credit](https://docs.syscoin.org/docs/architecture/zksys#sys-collateral-issuance-and-gas) | **Reference design.** Eligible SYS stake or Sentry collateral sets reward weight. The separate zkSYS token can fund eligible fees through the Gas Tank where the contracts are deployed and configured. |
 | [Bitcoin withdrawals](https://docs.syscoin.org/docs/architecture/bitcoin-bridge#from-detection-to-enforcement-on-bitcoin) | **Research.** The proposed bridge uses a conflicting Syscoin history referenced in a Bitcoin coinbase to challenge a withdrawal. Witness encryption is a separate research direction. |
 

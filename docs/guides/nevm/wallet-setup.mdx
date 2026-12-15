@@ -7,6 +7,10 @@ Check which network your app or recipient uses. For **Syscoin NEVM** choose main
 
 Use [Pali Wallet](https://paliwallet.com) or [MetaMask](https://metamask.io/download/) with an EVM account. In Pali, select the Syscoin NEVM network if it is already listed. In MetaMask or another EVM wallet, add the network manually using the values below. [MetaMask network setup](https://support.metamask.io/configure/networks/how-to-add-a-custom-network-rpc/)
 
+## Does adding NEVM turn on Pali Guardian?
+
+No. Adding a network changes where your wallet connects. [Protected spending and guardian recovery](../../architecture/zksys.mdx#guardian-recovery) depend on the code and policy installed at the account on that chain. Frame support is planned for NEVM. Settling a zkSYS batch on NEVM leaves the signing rules of your NEVM address unchanged.
+
 ## Manual settings for MetaMask or other wallets
 
 Tanenbaum is the Syscoin NEVM test network. Check the chain ID in your wallet before you sign a transaction or copy a deposit address for use with an exchange or bridge.
