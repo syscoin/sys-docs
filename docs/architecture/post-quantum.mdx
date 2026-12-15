@@ -7,7 +7,7 @@ sidebar_position: 5
 
 import {ChainLockVerificationFigure} from '@site/src/components/ProtocolFigures';
 
-Syscoin’s post-quantum design uses **SHA-256 SHRINCS** for payments, Sentry identities and finality votes. Your wallet signs a payment. Miners put it in a block. Sentries sign the block history, and your node checks their signatures before it locks that history. Each role uses a separate key. [Core 6.0 integration](https://github.com/syscoin/syscoin/pull/654) · [Network status](../intro/status.mdx)
+Syscoin’s post-quantum design uses **SHA-256 SHRINCS** for payments, Sentry identities and finality votes. Your wallet signs a payment. Miners put it in a block. Sentries sign the block history, and your node checks their signatures before it locks that history. Each role uses a separate key. [Core integration](https://github.com/syscoin/syscoin/pull/654) · [Network status](../intro/status.mdx)
 
 ## Why Core verifies the votes directly
 
@@ -22,7 +22,7 @@ A wallet can keep a public key hidden for years. When you spend, SHRINCS protect
 | Hidden spending key | 256-bit commitment | For a fresh, high-entropy target, generic preimage search takes about 2²⁵⁶ classical trials or 2¹²⁸ ideal quantum queries. This measures the commitment. Randomness, key generation and alternative authorization paths still matter. |
 | Revealed SHRINCS key | 128 classical bits | [SHRINCS](https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md) targets 128 classical and 64 quantum bits against signature forgery. This estimate assumes the signing policy, including state management, is followed. |
 | Published batch data | 256-bit digest | For an ideal 256-bit hash, the generic classical cost of finding a preimage is about 2²⁵⁶ trials. Finding any colliding pair takes about 2¹²⁸. The [availability rules](./data-availability.mdx#what-the-hash-commits-to) determine when nodes need the bytes. |
-| Computation | 140-bit design target | [Proof soundness](./native-proofs.mdx#proof-soundness) measures how hard it is to convince the GKR and WHIR verifier to accept an incorrect result. |
+| Batch proof | 140.4 modeled bits | The [GKR and WHIR calculation](./native-proofs.mdx#proof-soundness) bounds the combined classical error of the modeled checks at the verifier’s component limit. |
 
 These numbers measure different properties. [Hash strength definitions](https://csrc.nist.gov/projects/hash-functions) · [BLAKE2s](https://www.rfc-editor.org/rfc/rfc7693)
 

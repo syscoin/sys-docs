@@ -1,5 +1,5 @@
 // Assemble the agent reference from the same Markdown developers read on the site.
-const {readFileSync, writeFileSync} = require('node:fs');
+const {existsSync, readFileSync, writeFileSync} = require('node:fs');
 const path = require('node:path');
 const {url, baseUrl} = require('../docusaurus.config.js');
 
@@ -40,10 +40,14 @@ function renderPage({route, from, before}) {
     const markdownLine = line
       .replace(/^(#{1,5} .+?) \{#[^}]+\}$/, '$1')
       .replace(/^(#{1,5}) /, '#$1 ');
-    return markdownLine.replace(/\]\(((?:\.\.?\/|#)[^)\s]*)\)/g, (_, target) => {
-      const destination = new URL(target, page);
+    return markdownLine.replace(/\]\(((?:\.\.?\/|pathname:\/\/\/|#)[^)\s]*)\)/g, (_, target) => {
+      // Docusaurus uses pathname:// for standalone files outside its router.
+      const standalone = target.startsWith('pathname://');
+      const destination = new URL(standalone ? target.slice('pathname://'.length) : target, page);
       const pathname = destination.pathname.slice(site.pathname.length);
-      if (pathname.startsWith('static/')) {
+      if (standalone) {
+        if (!existsSync(path.join(root, 'static', pathname))) throw new Error('Missing file: ' + target);
+      } else if (pathname.startsWith('static/')) {
         destination.pathname = site.pathname + pathname.slice('static/'.length);
       } else if (pathname.startsWith('docs/') && pathname.endsWith('.mdx')) {
         destination.pathname = destination.pathname.slice(0, -'.mdx'.length);

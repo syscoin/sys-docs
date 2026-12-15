@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Who can recover your zkSYS account? · Pali Guardian</title>
+    <meta
+      name="description"
+      content="Compare Protected and Regular payments, see which key can finish a recovery and check when a seven-day freeze ends. No wallet connection."
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #f4f8ff;
+        --muted: #b4c6dc;
+        --line: #334861;
+        --sky: #77d6fc;
+        --mint: #6ee2c4;
+        --bg: #0c1a2d;
+        --paper: #15263d;
+        --gold: #ffd59c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: var(--bg);
+        margin: 0;
+        color: var(--ink);
+        font: 16px/1.47 -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      }
+      main {
+        max-width: 982px;
+        overflow-wrap: anywhere;
+        margin: auto;
+        padding: 28px 32px 38px;
+      }
+      header,
+      .split,
+      .spread {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 18px;
+        margin-bottom: 26px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .brand svg {
+        flex: none;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        color: var(--sky);
+        letter-spacing: 1.4px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(26px, 4vw, 36px);
+        letter-spacing: -0.9px;
+        line-height: 1.16;
+      }
+      h2,
+      legend {
+        font-weight: 650;
+        font-size: 19px;
+        line-height: 1.3;
+        letter-spacing: -0.25px;
+      }
+      .help {
+        color: var(--muted);
+        margin-top: 7px;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 23px 26px;
+        background: var(--paper);
+        margin-top: 20px;
+      }
+      .choices {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+      }
+      fieldset {
+        border: 0;
+        margin: 0;
+        padding: 0;
+        min-width: 0;
+      }
+      legend {
+        padding: 0;
+      }
+      .pill {
+        background: #0c1a2e;
+        border: 1px solid #36516f;
+        border-radius: 13px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        padding: 4px;
+        gap: 4px;
+        margin-top: 12px;
+      }
+      .pill label {
+        position: relative;
+        cursor: pointer;
+      }
+      .pill input {
+        opacity: 0;
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        cursor: pointer;
+      }
+      .pill span {
+        display: block;
+        text-align: center;
+        padding: 11px 6px;
+        border-radius: 9px;
+        color: #c1d0e6;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .pill label:hover span {
+        background: #223b57;
+      }
+      .pill input:checked + span {
+        color: #09233a;
+        background: var(--sky);
+      }
+      .pill input:focus-visible + span {
+        outline: 3px solid white;
+        outline-offset: 2px;
+      }
+      .fact {
+        border-top: 1px solid var(--line);
+        display: grid;
+        grid-template-columns: 30% 1fr;
+        gap: 14px;
+        padding: 14px 0;
+        font-size: 16px;
+        align-items: baseline;
+      }
+      .fact b {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      em {
+        font-style: normal;
+        color: var(--sky);
+        font-weight: 650;
+      }
+      #facts {
+        margin-top: 21px;
+      }
+      .note {
+        padding: 13px 16px;
+        background: #0e2034;
+        border-left: 3px solid var(--gold);
+        border-radius: 3px 10px 10px 3px;
+        color: #ffe4bc;
+        line-height: 1.47;
+      }
+      .spread {
+        flex-wrap: wrap;
+        align-items: baseline;
+      }
+      #timelineBtn {
+        min-height: 44px;
+        background: transparent;
+        color: var(--sky);
+        border: 0;
+        padding: 6px;
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+        border-radius: 6px;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      #timelineBtn:hover {
+        background: #1f3a56;
+      }
+      .slider {
+        padding: 4px 0 9px;
+      }
+      input[type='range'] {
+        margin: 6px 0;
+        width: 100%;
+        height: 40px;
+        accent-color: var(--sky);
+        cursor: pointer;
+      }
+      output {
+        font-weight: 650;
+        color: var(--sky);
+      }
+      .barname {
+        flex-wrap: wrap;
+        color: var(--muted);
+        font-size: 14px;
+        margin-bottom: 7px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 9px;
+      }
+      .barname b {
+        color: var(--ink);
+        font-weight: 550;
+      }
+      .track {
+        height: 11px;
+        border-radius: 6px;
+        background: #0b182c;
+        position: relative;
+        margin: 0 0 16px;
+        overflow: hidden;
+      }
+      .bar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        background: var(--sky);
+        border-radius: 5px;
+      }
+      .wait {
+        background: #a4afdc;
+      }
+      .mint {
+        background: var(--mint);
+      }
+      .timing {
+        color: var(--mint);
+        font-size: 18px;
+        font-weight: 650;
+        margin: 18px 0 5px;
+      }
+      #result.late {
+        color: var(--gold);
+      }
+      details {
+        border-bottom: 1px solid var(--line);
+        padding: 10px 1px;
+      }
+      details:first-of-type {
+        margin-top: 15px;
+      }
+      summary {
+        cursor: pointer;
+        padding: 10px 0;
+        font-size: 17px;
+        font-weight: 600;
+        color: #dbeafa;
+      }
+      details p {
+        margin: 3px 0 11px;
+        color: #bfcee2;
+        max-width: 77ch;
+      }
+      p strong {
+        color: var(--ink);
+      }
+      footer {
+        margin-top: 22px;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.62;
+      }
+      a {
+        color: var(--sky);
+        text-underline-offset: 3px;
+      }
+      :focus-visible {
+        outline: 2px solid white;
+        outline-offset: 3px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 650px) {
+        main {
+          padding: 19px 15px 32px;
+        }
+        .card {
+          padding: 19px 16px;
+          border-radius: 17px;
+          margin-top: 16px;
+        }
+        .choices {
+          grid-template-columns: 1fr;
+          gap: 17px;
+        }
+        .fact {
+          grid-template-columns: 1fr;
+          gap: 4px;
+          padding: 12px 0;
+        }
+        .fact b {
+          font-size: 14px;
+        }
+        .pill {
+          margin-top: 9px;
+        }
+        .pill span {
+          padding: 11px 3px;
+        }
+        header {
+          font-size: 14px;
+          padding-bottom: 14px;
+          margin-bottom: 20px;
+        }
+        legend,
+        h2 {
+          font-size: 17px;
+        }
+        .brand {
+          gap: 6px;
+          letter-spacing: 0.8px;
+        }
+        .spread {
+          gap: 4px;
+        }
+        .slider .split {
+          gap: 4px;
+          align-items: end;
+          flex-wrap: wrap;
+        }
+        .timing {
+          font-size: 16px;
+        }
+        #timelineBtn {
+          padding: 3px 0;
+        }
+        #facts {
+          margin-top: 14px;
+        }
+        .note {
+          padding: 12px;
+        }
+      }
+      @media (forced-colors: active) {
+        .pill input:checked + span {
+          outline: 2px solid Highlight;
+        }
+        .pill input:focus-visible + span {
+          outline: 3px double ButtonText;
+        }
+        .bar {
+          background: CanvasText;
+        }
+        .track {
+          border: 1px solid CanvasText;
+        }
+      }
+      @media print {
+        body {
+          background: white;
+          color: black;
+        }
+        main {
+          max-width: 100%;
+          padding: 0;
+        }
+        .card,
+        .note {
+          background: white;
+          color: black;
+          break-inside: avoid;
+        }
+        * {
+          color: #142337 !important;
+          print-color-adjust: exact;
+        }
+        #timelineBtn,
+        input[type='range'] {
+          display: none;
+        }
+        .pill {
+          background: white;
+        }
+        summary {
+          font-size: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <svg width="24" height="26" viewBox="0 0 24 26" fill="none" aria-hidden="true">
+            <path
+              d="M12 2 3 5.7v7.5c0 5.2 5.2 8.7 9 10.7 3.8-2 9-5.5 9-10.7V5.7L12 2Z"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linejoin="round"
+            />
+            <path
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="m8 12.5 2.8 2.8 5.6-6"
+            /></svg
+          >PALI · GUARDIAN
+        </div>
+        <span>zkSYS preview</span>
+      </header>
+      <h1>Who can recover your account?</h1>
+      <p class="help">
+        Compare Pali’s zkSYS account settings. Your guardian is a recovery contact. They can propose new
+        keys for your existing address. This example runs offline and never connects to a wallet.
+      </p>
+      <p class="help">
+        Public Guardian setup is disabled in this preview.
+        <a href="https://docs.syscoin.org/docs/architecture/zksys#guardian-recovery"
+          >Read the account rules</a
+        >
+      </p>
+      <noscript>
+        <section class="card">
+          <h2>Which key do you still have?</h2>
+          <p>
+            Regular accounts spend with the owner key. Protected accounts spend with both keys. You need
+            the same keys to stop a recovery.
+          </p>
+          <p>
+            If you require a key to recover, the owner must finish on Regular. Either key works on
+            Protected. Otherwise your guardian can replace your keys without your approval after the wait.
+          </p>
+          <p>
+            On Protected, a guardian can separately freeze spending once for seven days. If recovery
+            starts at the same time, the default window opens on day 4 and closes at the start of day 11.
+          </p>
+        </section>
+      </noscript>
+      <div id="comparison" hidden>
+        <section class="card" aria-label="Compare Guardian settings">
+          <div class="choices">
+            <fieldset>
+              <legend>Spending mode</legend>
+              <div class="pill">
+                <label><input type="radio" name="mode" value="regular" /><span>Regular</span></label>
+                <label
+                  ><input type="radio" name="mode" value="protected" checked /><span
+                    >Protected</span
+                  ></label
+                >
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Require a spending key to recover?</legend>
+              <div class="pill">
+                <label><input type="radio" name="need" value="yes" checked /><span>Yes</span></label>
+                <label><input type="radio" name="need" value="no" /><span>No</span></label>
+              </div>
+            </fieldset>
+          </div>
+          <div id="facts" aria-live="polite">
+            <div class="fact"><b>Who can spend</b><span id="spending"></span></div>
+            <div class="fact"><b>Who can recover</b><span id="finish"></span></div>
+            <div class="fact"><b>Who can stop recovery</b><span id="remove"></span></div>
+            <div class="fact"><b>Emergency freeze</b><span id="freeze"></span></div>
+            <p class="note" id="loss"></p>
+          </div>
+        </section>
+        <section class="card">
+          <div class="spread">
+            <h2 id="clocktitle">If spending is frozen</h2>
+            <button id="timelineBtn" type="button">Reset timing</button>
+          </div>
+          <p class="help" id="description" style="margin-bottom: 12px"></p>
+          <div id="timingInput" class="slider">
+            <div class="split">
+              <label for="lag">Guardian starts recovery</label><output id="lagtext" for="lag"></output>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="7"
+              step="1"
+              value="0"
+              id="lag"
+              aria-describedby="description"
+            />
+          </div>
+          <div id="freezeLane">
+            <div class="barname"><b>Spending paused</b><span>Day 0 to day 7</span></div>
+            <div class="track"><span id="pausebar" class="bar"></span></div>
+          </div>
+          <div class="barname"><b>Waiting period</b><span id="waitlabel"></span></div>
+          <div class="track"><span id="waitbar" class="bar wait"></span></div>
+          <div class="barname"><b>Finish recovery</b><span id="endlabel"></span></div>
+          <div class="track"><span id="finishbar" class="bar mint"></span></div>
+          <div aria-live="polite">
+            <p class="timing" id="result"></p>
+            <p class="help" id="next"></p>
+          </div>
+        </section>
+        <details open>
+          <summary>How do I stop a recovery I didn’t request?</summary>
+          <p id="stop"></p>
+          <p>
+            Check that the transaction confirms. Once the recovery window opens, whichever action succeeds
+            first decides the outcome. Canceling a queued payment leaves recovery in place.
+          </p>
+        </details>
+        <details id="resetHelp" open>
+          <summary>Can my guardian freeze the account again?</summary>
+          <p>
+            <strong>Only after you allow another freeze.</strong> Expiry, ordinary payments and successful
+            recovery leave the freeze used. Once the freeze ends, choose
+            <strong>Recovery → Rearm freeze</strong> and approve with both spending keys. Reinstalling the
+            policy or changing guardians also resets it. These actions cancel any pending recovery. The
+            usual spending delay applies when you rearm the freeze.
+          </p>
+          <p>
+            During an active freeze, both keys can choose <strong>Replace guardian</strong>. If no
+            recovery is pending, <strong>Review recovery → Remove guardian and unfreeze</strong> is also
+            available.
+          </p>
+        </details>
+        <details>
+          <summary>What if I lose a key?</summary>
+          <p id="control"></p>
+          <p id="warning"></p>
+          <p>
+            Accounts under one recovery phrase share the same backup risk. A second device helps only to
+            the extent that its keys and backup remain independent. Never share your phrase. Optional
+            Sysnode alerts can arrive late.
+          </p>
+        </details>
+      </div>
+      <footer>
+        Based on the
+        <a
+          href="https://github.com/syscoin/zksync-os-server/blob/5c179fa060639391bab163d44aea50c4b93acc5c/docs/src/design/v33_frame_bootstrap.md#L64-L109"
+          >zkSYS account implementation</a
+        >
+        and
+        <a
+          href="https://github.com/syscoin/pali-wallet/blob/31676f18eb4fb875a2241fc7f9586cb91d602bc5/docs/portal/docs/users/frames-and-guardians.md#who-can-complete-or-stop-recovery"
+          >Pali guide</a
+        >. The example assumes one guardian and the default times. Always use the deadlines shown for your
+        account.
+      </footer>
+    </main>
+    <script>
+      const id = (name) => document.getElementById(name);
+      const text = (name, value) => {
+        if (id(name).textContent !== value) id(name).textContent = value;
+      };
+      const choose = (name) => document.querySelector('input[name="' + name + '"]:checked').value;
+      function bar(name, start, days, total) {
+        const el = id(name);
+        el.style.left = (100 * start) / total + '%';
+        el.style.width = (100 * days) / total + '%';
+      }
+      function render() {
+        const dual = choose('mode') === 'protected',
+          key = choose('need') === 'yes';
+        const freezeDays = 7,
+          recoveryDelay = 2,
+          windowDays = 7;
+        const spendingDelay = dual ? 2 : 0;
+        const lag = dual ? Number(id('lag').value) : 0;
+        const opens = lag + spendingDelay + recoveryDelay;
+        const closes = opens + windowDays;
+        const overlap = Math.max(freezeDays - opens, 0);
+        text(
+          'spending',
+          dual
+            ? 'Owner and approval keys together. The owner alone can queue a delayed payment.'
+            : 'The owner key.'
+        );
+        text(
+          'finish',
+          key
+            ? dual
+              ? 'Your guardian starts the request. Either spending key can finish after the wait.'
+              : 'Your guardian starts the request. Only your current owner key can finish after the wait.'
+            : 'Your guardian can replace your keys without a spending key. After the wait, anyone can submit that exact proposal.'
+        );
+        text(
+          'remove',
+          (dual ? 'Both spending keys together' : 'The owner key') +
+            ' can reject it immediately. This removes the guardian.'
+        );
+        text(
+          'freeze',
+          dual
+            ? 'Your guardian can clear the queue and pause spending once for 7 days. It stays used until both spending keys allow another.'
+            : 'Unavailable. A recovery request leaves spending active.'
+        );
+        text(
+          'loss',
+          key
+            ? dual
+              ? 'Keep at least one spending key. If you lose both, your guardian cannot restore access.'
+              : 'You still need your only spending key. This option cannot recover a lost owner key.'
+            : dual
+            ? 'Recovery works even if you lose both keys. Someone with the guardian key can take over unless you veto with both keys in time.'
+            : 'You can recover a lost owner key. Anyone with your guardian key can take over unless you reject the request in time.'
+        );
+        for (const name of ['timelineBtn', 'timingInput', 'freezeLane', 'resetHelp'])
+          id(name).hidden = !dual;
+        text('clocktitle', dual ? 'If spending is frozen' : 'If recovery starts today');
+        text(
+          'description',
+          dual
+            ? 'Freezing on day 0 does not start recovery. Here, a 2-day spending delay and a 2-day recovery delay apply in order.'
+            : 'Day 0 is the guardian’s request. The default wait is 2 days. Your owner key can still spend during this time.'
+        );
+        text(
+          'lagtext',
+          lag === 0 ? 'At the same time' : lag + ' day' + (lag === 1 ? '' : 's') + ' later'
+        );
+        id('lag').setAttribute('aria-valuetext', id('lagtext').textContent);
+        text('waitlabel', 'Day ' + lag + ' to day ' + opens);
+        text('endlabel', 'Day ' + opens + ' until day ' + closes);
+        bar('pausebar', 0, freezeDays, closes);
+        bar('waitbar', lag, opens - lag, closes);
+        bar('finishbar', opens, windowDays, closes);
+        text(
+          'result',
+          !dual
+            ? 'Spending stays active throughout recovery.'
+            : overlap
+            ? overlap + (overlap === 1 ? ' day' : ' days') + ' to finish while spending is paused.'
+            : 'No time to finish while spending is paused.'
+        );
+        id('result').classList.toggle('late', dual && !overlap);
+        text(
+          'next',
+          (dual ? 'Unless you act first, spending resumes on day 7 under the same two-key rule. ' : '') +
+            'Finish before the start of day ' +
+            closes +
+            ' to install the new keys at the same address. Waiting alone never changes keys.'
+        );
+        text(
+          'stop',
+          'Open Guardian → Review recovery → Reject and remove guardian. ' +
+            (dual ? 'Confirm with both keys.' : 'Confirm with your owner key.') +
+            (dual
+              ? ' If frozen without a proposal, use Remove guardian and unfreeze. To change the guardian normally, use Recovery → Change guardian with both keys and your spending delay.'
+              : ' Before any request, use Recovery → Change guardian with your owner key.')
+        );
+        text(
+          'control',
+          key
+            ? dual
+              ? 'If you still have one key, prepare two new keys and ask your guardian to start recovery. Finish with the surviving key when the window opens.'
+              : 'If you lose the owner key, your guardian cannot finish recovery for you.'
+            : 'Prepare replacement keys and share the proposal with your guardian. Your guardian can finish without an old spending key.'
+        );
+        text(
+          'warning',
+          dual
+            ? 'One spending key alone cannot pay or remove the guardian. Both spending keys together can end a freeze. ' +
+                (key
+                  ? 'Anyone controlling the guardian and either spending key can complete recovery after the delay.'
+                  : 'Anyone controlling the guardian can complete recovery after the delay if nobody stops the request.')
+            : 'A person with your owner key can spend or change the guardian. Regular accounts have no emergency freeze.'
+        );
+      }
+      document.querySelectorAll('input').forEach((el) => el.addEventListener('input', render));
+      id('timelineBtn').addEventListener('click', () => {
+        id('lag').value = '0';
+        render();
+      });
+      render();
+      id('comparison').hidden = false;
+    </script>
+  </body>
+</html>

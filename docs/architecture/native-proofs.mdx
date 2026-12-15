@@ -49,14 +49,15 @@ This lets Core run the proof verifier directly. NEVM contracts check a small rec
 
 ### What has been measured?
 
-The [native integration experiment](https://github.com/syscoin/zksync-airbender/pull/32) used one RTX 5090 and a synthetic queue. A proof for **320 ERC-20 transfers** took **1,408,180 bytes**, within one publication slot. Core checked it locally.
+One worker produced a **1.27 MB proof for 320 synthetic ERC-20 transfers**. A single CPU thread checked the result in about **4 milliseconds**.
 
-| Interval | Two warm runs | Approximate rate |
+| Stage | Measurement | Scope |
 | --- | --- | --- |
-| Proving stages | 19.986 s and 20.067 s | 16 transfers/s |
-| Through local worker publication | 22.542 s and 22.617 s | 14.2 transfers/s |
+| Prove and export | 23.610 s and 23.588 s | Two warm jobs on one RTX 5090. The first job took 42.512 s. |
+| Packed proof | 1,272,278 bytes | One packed proof, 54 components and five programs. Batch data and framing are separate. |
+| Verify in Core | 4.113 ms | Median warm in-memory check on Apple Silicon. |
 
-These times exclude network settlement and finality. The project estimates **20 transfers/s per active prover** for comparable work. An idle Sentry contributes no proving capacity. With enough independent batches, aggregate proving capacity can approach the sum of the workers’ rates. The sustainable transaction rate also depends on sequencing, bytes per batch, proof size, verification time and settlement capacity. Adding provers does not increase the block budget.
+These [measurements](https://github.com/syscoin/zksync-airbender/blob/eaca0b64971b0484c46f07e6b079f5d10081c5c0/docs/native_ext6.md#L120-L138) cover proving, export and the native check. The two warm jobs average about **13.6 transfers/s** for this workload. Additional workers can prove independent batches in parallel. Ordering, publication bandwidth, verification, settlement and finality have their own limits. [Run records and digests](https://github.com/syscoin/zksync-airbender/blob/eaca0b64971b0484c46f07e6b079f5d10081c5c0/docs/native_ext6_erc320.json)
 
 ### What if each proof covers more payments?
 
@@ -69,18 +70,19 @@ Adding provers helps with a queue of independent jobs. Batching more payments pe
 
 The second proof covered **12 times as many transfers** in almost the same space. Both raw proofs fit the 2 MiB size limit. The larger job took about 7.7 times as long to prove and produced 136,380 serialized bytes of batch data. A raw proof size excludes that data and transaction framing.
 
-For a packing example, assume each job needs one data slot and one proof slot. Twelve jobs of 320 transfers would use 24 of 32 slots. One job of 3,840 would use two. This models publication space only. The limit varies with the workload, job size and program, and an app that waits to fill a bigger batch may delay the first payment. Keep the paired measurement separate from the warm-queue timing above.
+For a packing example, assume each job needs one data slot and one proof slot. Twelve jobs of 320 transfers would use 24 of 32 slots. One job of 3,840 would use two. This models publication space only. The limit varies with the workload, job size and program, and an app that waits to fill a bigger batch may delay the first payment. The paired test timed different builds from the warm jobs above.
 
 ### How much space does a proof take? {#proof-size}
 
-An [optimized 320-transfer test](https://github.com/syscoin/zksync-airbender/pull/27) carried **1,264,679 bytes** of proof data in place of 1,401,652 raw bytes. That fits in one 2 MiB publication slot. The reader uses shared setup tables and reconstructs the omitted values before verification. This measurement covers the encoded proof alone. The [batch data](./zksys.mdx#compact-signature-cost) and transaction framing are separate.
+The 320-transfer proof fits in one 2 MiB publication slot. The reader uses shared setup tables and reconstructs omitted values before verification. The [batch data](./zksys.mdx#what-reaches-core) uses separate space. A batch can have many transfers but few state changes, so transaction count alone cannot predict its byte size.
 
 ### Proof soundness
 
-The design targets **140 bits** for the [batch proof](./zksys.mdx#how-direct-verification-works). The [native verifier](https://github.com/syscoin/zksync-airbender/blob/e1b14ce6fa90f7c7f16cd3ee8d5e2bd91a5f36bf/docs/native_ext6.md#L9-L14) limits a proof to 1,024 components and 10 programs, including the application. It checks those counts during verification.
+Soundness asks how hard it is to get a verifier to accept a false result. The [native GKR and WHIR analysis](https://github.com/syscoin/zksync-airbender/blob/eaca0b64971b0484c46f07e6b079f5d10081c5c0/cs_formal_verification/syscoin/LOOKUP_BUDGET.md) gives a **140.4-bit classical bound for the modeled terms** at the limit of **4,095 component proofs and 10 programs**. Each component proves part of the circuit work. The 320-transfer benchmark used 54 components.
 
-The parameter name `Sec152` describes individual error terms. To estimate the error for a whole batch, reviewers must combine those terms across all components and recursion steps and account for the hash assumptions. The counts bound how much work can be combined. They do not establish a 140-bit guarantee for every accepted proof.
+The calculation compares 16 circuit families. It charges every component at the largest combined error among them, then adds a shared memory term for each program. The WHIR calculation uses unique decoding at the base and Johnson bounds for the internal rounds. The resulting subtotal is about `2^(-140.4)`. The assumed cost of finding a qualifying lookup challenge matters. Removing just that work credit changes the subtotal to **138.14 bits** with the WHIR estimates and 19-bit memory work credit unchanged.
 
+**What Lean checks.** The [machine-checked proofs](https://github.com/syscoin/zksync-airbender/tree/eaca0b64971b0484c46f07e6b079f5d10081c5c0/cs_formal_verification/syscoin) cover selected mathematical steps, including challenge sampling, circuit reductions, lookup counts, recursion accounting, packed proof decoding and the arithmetic of the error budget. The [calculation](https://github.com/syscoin/zksync-airbender/blob/eaca0b64971b0484c46f07e6b079f5d10081c5c0/cs_formal_verification/syscoin/LOOKUP_BUDGET.md#scope-and-reproduction) relies on the stated challenge and work assumptions. An end-to-end bound also needs the transcript reduction, hash and statement binding, recursive composition and agreement between the model and implementation.
 
 ## What NEVM verifies
 

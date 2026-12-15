@@ -81,6 +81,33 @@ In the [Pali account design](https://github.com/syscoin/pali-wallet/pull/1660), 
 
 [Compare the security assumptions](./post-quantum.mdx#security-levels) for a hidden commitment and a revealed signing key. Custom validators and recovery paths can have different rules. The same frame approach is planned for NEVM. Check the deployed account before assuming rotation is enforced. The [draft frame transaction format](https://eips.ethereum.org/EIPS/eip-8141) does not specify a particular signature or rotation policy. [Native Core spending](./post-quantum.mdx#native-spending) uses a separate output policy.
 
+### Protected spending and guardian recovery {#guardian-recovery}
+
+Suppose you lose the phone that approves payments. On a **Protected** account, the owner key on your laptop cannot spend by itself. If you set up a guardian and required a spending key for recovery, the guardian can propose a fresh pair of keys. After the wait, the key on your laptop can finish the replacement at the same address.
+
+[Compare the four settings and try different start times](pathname:///tools/guardian.html). This offline example uses Pali’s zkSYS integration. Public Guardian setup is disabled in the preview. An ordinary NEVM address has no such policy.
+
+| Action | Regular | Protected |
+| --- | --- | --- |
+| Send a payment | Owner | Owner and approval key together |
+| Finish recovery with a key required | Current owner | Either current spending key |
+| Reject a recovery and remove the guardian | Owner | Both current spending keys |
+| Pause spending in an emergency | Unavailable | Guardian can freeze once for seven days |
+
+**If you lose all your keys.** With a key required, losing the owner key on Regular or both keys on Protected blocks guardian recovery. With **Guardian alone**, the guardian can replace your keys without your signature. Anyone can relay the exact approved proposal during its window. The choice changes who can finish. The veto still needs the keys in the table.
+
+**Delayed payments.** On a Protected account with a delay, the owner can queue the exact request. Sending still requires both keys to authorize the same transaction after the delay and before its seven-day window closes. Both keys also approve routine guardian changes under the current delay. A pre-existing token allowance may let another contract move tokens independently.
+
+**Two separate clocks.** A recovery request leaves spending and queued payments active. A freeze clears the queue without starting recovery. With both actions on day 0, Pali’s default two-day spending delay and two-day recovery delay put the opening on day 4. The freeze ends on day 7. Recovery closes at the start of day 11. Starting recovery three days after the freeze leaves no overlap. Expiry never installs new keys.
+
+**Checking a request.** Read the account and module at one canonical block. Match `recoveryState()` to the installed module and `recoveryEpoch()`. Recompute `proposalId` from `currentRequest()` and the epoch. The request binds the chain, account, module, replacement commitments, rotations and salt. At the threshold vote’s L2 block time `T`, the module sets `readyAt = T + protectionDelay + delay` and `expiresAt = readyAt + window`. Completion requires `readyAt ≤ block.timestamp < expiresAt`. After expiry, a new request needs a fresh salt. Check the on-chain times directly. A late alert leaves less time to respond.
+
+**Stopping a request.** The account binds the decision to the module, epoch, proposal and exact opening time. For a required key, `decideRecovery(…, true)` approves and installs the replacement in one call. A veto with `decideRecovery(…, false)` takes effect without the spending delay. It removes the guardian and ends an active freeze. During the window, the first successful rejection or completion wins. Canceling a payment leaves the recovery request intact. Both keys can also replace or remove a guardian during a freeze.
+
+**After recovery.** Protected keeps the two-key rule and guardian. Regular clears the recovery module. Recovery ends any active freeze and clears the queue. When the freeze ends, both keys can rearm it under the normal spending delay. Changing guardians or reinstalling the policy also restores the one-use freeze. These changes invalidate outstanding requests.
+
+[Account and timing rules](https://github.com/syscoin/zksync-os-server/blob/5c179fa060639391bab163d44aea50c4b93acc5c/docs/src/design/v33_frame_bootstrap.md#spending-and-recovery-on-the-same-account) · [Recovery module](https://github.com/syscoin/zksync-os-server/blob/5c179fa060639391bab163d44aea50c4b93acc5c/contracts/src/pali/PaliFrameRecovery.sol#L140-L219) · [Pali wallet instructions](https://github.com/syscoin/pali-wallet/blob/31676f18eb4fb875a2241fc7f9586cb91d602bc5/docs/portal/docs/users/frames-and-guardians.md#spending-protection)
+
 ### How much does a compact signature cost? {#compact-signature-cost}
 
 In the [zkSYS Frame integration](https://github.com/syscoin/zksync-os/pull/34), checking a compact SHRINCS signature at depths 1–8 costs **10,000 gas plus 100 for warm access**. The sender pays the signed verification gas limit. The witness, account operations and application call contribute separately to the transaction cost. [Pali](https://github.com/syscoin/pali-wallet/pull/1660) uses 548, 564 or 580 signature bytes at depths 1–3.
