@@ -159,3 +159,20 @@
     justify-self: start;
   }
 }
+
+.paymentCheck {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: center;
+  gap: .75rem 1.25rem;
+  margin: 1.25rem 0 0;
+}
+.paymentCheck figcaption strong {
+  display: block;
+  margin-bottom: .25rem;
+}
+.paymentCheck img {
+  width: 100%;
+  max-width: 410px;
+  height: auto;
+}

@@ -36,7 +36,7 @@ function renderPage({route, from, before}) {
       return line;
     }
     if (inCodeBlock) return line;
-    if (line.trim() === '<ChainLockVerificationFigure />') return '';
+    if (['<ChainLockVerificationFigure />', '<PaliPaymentChecks />'].includes(line.trim())) return '';
     const markdownLine = line
       .replace(/^(#{1,5} .+?) \{#[^}]+\}$/, '$1')
       .replace(/^(#{1,5}) /, '#$1 ');

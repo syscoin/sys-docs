@@ -1,0 +1,22 @@
+import styles from './styles.module.css';
+
+<details>
+<summary>Compare three Pali screens</summary>
+
+Follow one test payment of 1 SYS to Alice.
+
+<figure className={styles.paymentCheck}>
+  <figcaption><strong>1. Queue · Send</strong> Use the top value, <b>Release digest</b>. The second value identifies the request that starts the timer.</figcaption>
+  <img src="/img/pali/verification-queue.png" width="410" height="239" alt="" loading="lazy" />
+</figure>
+
+<figure className={styles.paymentCheck}>
+  <figcaption><strong>2. Waiting for the delay</strong> Pali shows the same value under <b>Queued digest</b>. Alice has received nothing yet.</figcaption>
+  <img src="/img/pali/verification-delay.png" width="410" height="154" alt="" loading="lazy" />
+</figure>
+
+<figure className={styles.paymentCheck}>
+  <figcaption><strong>3. Send</strong> The <b>Transaction digest</b> must match the full value from step 1. Review the recipient, amount and fee before approving.</figcaption>
+  <img src="/img/pali/verification-approve.png" width="410" height="154" alt="" loading="lazy" />
+</figure>
+</details>
