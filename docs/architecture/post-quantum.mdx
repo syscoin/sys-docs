@@ -21,6 +21,7 @@ A wallet can keep a public key hidden for years. When you spend, SHRINCS protect
 | --- | --- | --- |
 | Hidden spending key | 256-bit commitment | For a fresh, high-entropy target, generic preimage search takes about 2²⁵⁶ classical trials or 2¹²⁸ ideal quantum queries. This measures the commitment. Randomness, key generation and alternative authorization paths still matter. |
 | Revealed SHRINCS key | 128 classical bits | [SHRINCS](https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md) targets 128 classical and 64 quantum bits against signature forgery. This estimate assumes the signing policy, including state management, is followed. |
+| [Delayed Protected payment on zkSYS](./zksys.mdx#protected-payment) | 256 classical bits | Once an honest payment is fixed in the queue, matching a different payment to its Keccak-256 digest costs about 2²⁵⁶ classical trials or 2¹²⁸ ideal quantum queries by generic search. This measures the extra check on that payment alone. |
 | Published batch data | 256-bit digest | For an ideal 256-bit hash, the generic classical cost of finding a preimage is about 2²⁵⁶ trials. Finding any colliding pair takes about 2¹²⁸. The [availability rules](./data-availability.mdx#what-the-hash-commits-to) determine when nodes need the bytes. |
 | Batch proof | 140.4 modeled bits | The [GKR and WHIR calculation](./native-proofs.mdx#proof-soundness) bounds the combined classical error of the modeled checks at the verifier’s component limit. |
 
