@@ -49,6 +49,11 @@
 .navbar__brand { font-weight: 760; letter-spacing: -.03em; }
 .markdown > h1, .markdown > header > h1 { letter-spacing: -.045em; font-size: clamp(2rem, 5vw, 3.6rem); line-height: 1.03; }
 .markdown h2 { letter-spacing: -.028em; }
+.markdown :is(p, li, td) a[href]:not(.button) {
+  text-decoration: underline;
+  text-underline-offset: .16em;
+  text-decoration-thickness: .06em;
+}
 .markdown table { width: 100%; }
 .markdown table td, .markdown table th { vertical-align: top; }
 .markdown .byte-counts :is(th, td):last-child {
